@@ -39,6 +39,8 @@ export function reconcile(parent: HTMLElement, nodes: HTMLElement[]): void {
  * asynchronously, so a fresh node would flash empty and decode again).
  * `onInsert` sees each element that was added or swapped in, after it is connected. */
 export function morph(from: Element, to: Element, onInsert?: (n: Element) => void): void {
+  // A live question owns its draft and any in-flight submission until the request settles.
+  if (from.tagName === "FORM" && from.hasAttribute("data-question-id")) return;
   for (const name of from.getAttributeNames()) if (!to.hasAttribute(name)) from.removeAttribute(name);
   for (const { name, value } of Array.from(to.attributes))
     if (from.getAttribute(name) !== value) from.setAttribute(name, value);
@@ -73,6 +75,7 @@ function sameElement(a: Node, b: Node): boolean {
   const x = a as Element;
   const y = b as Element;
   if (x.tagName !== y.tagName) return false;
+  if (x.tagName === "FORM") return x.getAttribute("data-question-id") === y.getAttribute("data-question-id");
   if (x.tagName !== "IMG") return true;
   const blob = y.getAttribute("data-blob");
   return blob !== null && x.getAttribute("data-blob") === blob;

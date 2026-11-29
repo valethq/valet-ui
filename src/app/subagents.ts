@@ -31,9 +31,7 @@ interface Task {
 }
 
 const FOOTER = /\[subagent session (ses_[\w-]+);/g;
-
-/** valet-agent's tool is `subagent`; a harness may prefix it (`mcp__valet__subagent`). */
-export const isSubagentCall = (d: ToolData): boolean => /(^|[^a-z])subagent$/i.test(d.name);
+const LEGACY_TASK_FIELDS = new Set(["prompt", "title", "model", "session", "stage", "yieldMs"]);
 
 const obj = (v: unknown): Record<string, unknown> =>
   typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {};
@@ -62,6 +60,14 @@ function namedBy(d: ToolData): string[] {
     : (text(meta.sessionId) ?? []);
   const fromText = [...(d.output ?? "").matchAll(FOOTER)].map((m) => m[1] as string);
   return [...new Set([fromMeta, fromText].flat())];
+}
+
+/** Harnesses also have native subagent tools. Only Valet calls can bind to Valet child sessions. */
+export function isSubagentCall(d: ToolData): boolean {
+  if (!/(^|[^a-z])subagent$/i.test(d.name)) return false;
+  const input = obj(d.input);
+  if (d.name === "mcp__valet__subagent" || Array.isArray(input.tasks)) return true;
+  return typeof input.prompt === "string" && Object.keys(input).every((key) => LEGACY_TASK_FIELDS.has(key));
 }
 
 const stageOf = (s: Session): number => {

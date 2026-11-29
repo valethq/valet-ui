@@ -112,6 +112,22 @@ describe("subagent calls", () => {
     expect(ids(bound.get("p1"))).toEqual(["ses_a", "ses_b"]);
   });
 
+  test("a native OpenCode subagent acknowledgement keeps its tool output and cannot take a Valet child", () => {
+    const local = call("local", { input: tasks({ prompt: "Valet task" }) }, 100);
+    const native = call(
+      "native",
+      {
+        input: { agent: "general", description: "Weather", prompt: "Get the forecast" },
+        output: "The subagent is working in the background (sessionID: ses_external).",
+      },
+      200,
+    );
+    expect(isSubagentCall(native.data as ToolData)).toBe(false);
+    const bound = bindSubs(chat("run_1", local, native), [sub("ses_child", 250, "run_1")]);
+    expect(bound.has("native")).toBe(false);
+    expect(ids(bound.get("local"))).toEqual(["ses_child"]);
+  });
+
   test("a child of another run, or of no run, is not in the card", () => {
     const part = call("p1", { status: "running" }, 100);
     const bound = bindSubs(chat("run_1", part), [sub("ses_other", 200, "run_2"), sub("ses_fork", 200)]);

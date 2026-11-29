@@ -1,4 +1,7 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
+import { ApiError } from "../src/app/api";
+import { morph } from "../src/app/dom";
+import { questionPart } from "../src/app/views/question";
 import type { SessionView } from "../src/app/state";
 import type {
   ChatMessage,
@@ -1891,4 +1894,110 @@ describe("composer drafts", () => {
       expect(reloaded.textarea.value).toBe("first message");
     }),
   );
+});
+
+describe("OpenCode user questions", () => {
+  const question = (status = "pending"): Part =>
+    toolPart(
+      {},
+      {
+        type: "custom",
+        data: {
+          type: "custom",
+          kind: "valet-opencode/question@1",
+          title: "Location",
+          text: "Which city?",
+          data: {
+            requestId: "req/1",
+            status,
+            message: "Choose your forecast",
+            requestedSchema: {
+              type: "object",
+              required: ["q0", "modes"],
+              properties: {
+                q0: {
+                  type: "string",
+                  title: "Location",
+                  description: "Which city?",
+                  oneOf: [{ const: "home", title: "Home city", description: "Use my city" }],
+                },
+                modes: {
+                  type: "array",
+                  minItems: 1,
+                  items: { anyOf: [{ const: "rain", title: "Precipitation" }] },
+                },
+                q0_custom: { type: "string", title: "Other city" },
+                optional: { type: "string" },
+                hourly: { type: "boolean" },
+                days: { type: "integer", minimum: 1, maximum: 7 },
+              },
+            },
+          },
+        },
+      },
+    );
+  const fakeDocument = async (work: () => Promise<void>) => {
+    const g = globalThis as Record<string, unknown>;
+    const previous = g.document;
+    g.document = { createElement: (tag: string) => new FakeEl(tag) };
+    try {
+      await work();
+    } finally {
+      g.document = previous;
+    }
+  };
+  const formFor = (part: Part, send?: Parameters<typeof questionPart>[2]) =>
+    questionPart(part, "session/1", send) as unknown as FakeEl;
+
+  test("requires explicit choices, preserves the draft and sends typed answers exactly once", () =>
+    fakeDocument(async () => {
+      const sent = mock(async () => {});
+      const form = formFor(question(), sent);
+      form.dispatch("submit", { preventDefault() {} });
+      expect(sent).not.toHaveBeenCalled();
+      const fields = form.querySelectorAll(".question-field");
+      const fieldInput = (index: number, tag = "input") => {
+        const field = fields[index];
+        const input = field && findTag(field, tag);
+        if (!input) throw new Error(`Missing ${tag} for field ${index}`);
+        return input;
+      };
+      const pick = (n: number) => {
+        const input = fieldInput(n);
+        Object.assign(input, { checked: true, value: input.getAttribute("value") });
+      };
+      pick(0);
+      pick(1);
+      fieldInput(2).value = "Austin";
+      fieldInput(4, "select").value = "false";
+      Object.assign(fieldInput(5), { value: "3", valueAsNumber: 3 });
+      morph(form as unknown as Element, formFor(question(), sent) as unknown as Element);
+      form.dispatch("submit", { preventDefault() {} });
+      form.dispatch("submit", { preventDefault() {} });
+      expect(sent).toHaveBeenCalledTimes(1);
+      expect(sent).toHaveBeenCalledWith("session/1", "req/1", {
+        action: "accept",
+        content: { q0: "home", modes: ["rain"], q0_custom: "Austin", hourly: false, days: 3 },
+      });
+      await Promise.resolve();
+      expect(findByClass(form, "question-feedback")?.textContent).toBe("Answered");
+    }));
+
+  test("cancel sends no answers and stale or interrupted requests cannot be submitted", () =>
+    fakeDocument(async () => {
+      const sent = mock(async () => {
+        throw new ApiError(410, "expired");
+      });
+      const form = formFor(question(), sent);
+      const actions = findByClass(form, "question-actions");
+      if (!actions) throw Error("Missing question controls");
+      (actions.children[1] as FakeEl).dispatch("click", {});
+      await Promise.resolve();
+      expect(sent).toHaveBeenCalledWith("session/1", "req/1", { action: "cancel" });
+      expect(findByClass(form, "question-feedback")?.textContent).toContain("no longer waiting");
+      form.dispatch("submit", { preventDefault() {} });
+      expect(sent).toHaveBeenCalledTimes(1);
+      expect(findTag(formFor({ ...question(), status: "interrupted" }), "button")).toBeUndefined();
+      expect(findTag(formFor(question("answered")), "button")).toBeUndefined();
+    }));
 });

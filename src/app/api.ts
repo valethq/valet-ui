@@ -79,6 +79,18 @@ async function req<T>(method: string, path: string, body?: unknown, timeout = 15
 
 const get = <T>(path: string) => req<T>("GET", path);
 
+export type QuestionAnswer =
+  | { action: "accept"; content: Record<string, string | string[] | number | boolean> }
+  | { action: "cancel" };
+
+export function answerQuestion(sessionId: string, requestId: string, answer: QuestionAnswer): Promise<void> {
+  return req(
+    "POST",
+    `/plugins/valet-opencode/sessions/${encodeURIComponent(sessionId)}/questions/${encodeURIComponent(requestId)}/answer`,
+    answer,
+  );
+}
+
 // ---- valet-auth (11.7). Response shapes are normalized defensively: the
 // auth plugin lands in parallel and the exact field names are not fixed. ----
 

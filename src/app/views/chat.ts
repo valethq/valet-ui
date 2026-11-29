@@ -21,6 +21,7 @@ import {
 } from "../subagents";
 import type { ChatMessage, Part, PartData, PartInput, PartType, Project, ProviderModels } from "../types";
 import { createAttachments, filePart } from "./attachments";
+import { QUESTION_KIND, questionPart } from "./question";
 import { emojiSuggestions } from "./emoji-suggestions";
 import {
   copyImage,
@@ -380,7 +381,7 @@ function subagentCard(part: Part, d: ToolData, rows: SubRow[]): HTMLElement {
   return card;
 }
 
-function renderPart(part: Part, ui: PartUi): HTMLElement | null {
+function renderPart(part: Part, ui: PartUi, sessionId: string): HTMLElement | null {
   const d = part.data;
   if (d.type === "tool-call" && isSubagentCall(d)) return subagentCard(part, d, ui.subs.get(part.id) ?? []);
   switch (d.type) {
@@ -418,7 +419,7 @@ function renderPart(part: Part, ui: PartUi): HTMLElement | null {
     case "file":
       return fileNode(d);
     case "custom":
-      return customPart(part, d, ui);
+      return questionPart(part, sessionId) ?? customPart(part, d, ui);
     default:
       return null;
   }
@@ -504,7 +505,7 @@ function messageSig(
               : d.type === "compaction"
                 ? d.status
                 : d.type === "custom"
-                  ? `${d.kind}${d.title}${d.text.length}`
+                  ? `${d.kind}${d.title}${d.text.length}${d.kind === QUESTION_KIND ? JSON.stringify(d.data) : ""}`
                   : 0;
     return `${p.id}:${p.status}:${d.type}:${size}:${p.partial ?? ""}`;
   });
@@ -573,7 +574,7 @@ function renderMessage(cm: ChatMessage, ui: PartUi, view: SessionView, anim: str
       );
       continue;
     }
-    const node = renderPart(part, ui);
+    const node = renderPart(part, ui, cm.message.sessionId);
     if (node !== null) currentBubble().append(node);
   }
   flushRun();

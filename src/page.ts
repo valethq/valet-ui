@@ -665,6 +665,18 @@ button.chip:active:not(:disabled) { transform: none; }
 .msg .meta .copy-btn:hover, .msg .meta .fork-btn:hover { color: var(--text); }
 .queued-badge { align-self: center; font-size: 11.5px; color: var(--faint); white-space: nowrap; padding: 0 4px; --fx-from: translateX(6px); --fx-blur: 3px; animation: focus-in var(--dur-focus-sm) var(--ease-focus); }
 
+.question-card { display: grid; gap: 12px; margin-block: 8px; padding: 16px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--raised); }
+.question-card fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
+.question-field { display: grid; gap: 6px; }
+.question-field legend { padding: 0; font-weight: 600; }
+.question-field p { margin: 0 0 4px; }
+.question-option { display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 8px; cursor: pointer; }
+.question-option small { grid-column: 2; color: var(--muted); }
+.question-card .question-actions { display: flex; gap: 8px; }
+.question-feedback:empty { display: none; }
+.question-field input, .question-field select { color: var(--text); accent-color: var(--accent); }
+.question-field select, .question-field input[type=number], .question-field input[type=email] { color: var(--text); background: var(--raised); border: 1px solid var(--border); border-radius: var(--r-md); padding: 8px 12px; }
+
 .part-row {
   width: fit-content;
   max-width: 100%;
