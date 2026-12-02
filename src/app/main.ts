@@ -4,7 +4,7 @@ import * as api from "./api";
 import { createPageLoader, type Loaded } from "./chat-pages";
 import { el, leave } from "./dom";
 import { focusDuration, focusEasing, glide, reducedMotion } from "./motion";
-import { availableModel } from "./models";
+import { availableModel, firstAvailableModel } from "./models";
 import { defaultStore } from "./page-cache";
 import { preferencesChanged, uiPreferences } from "./preferences";
 import {
@@ -885,7 +885,11 @@ function newSession(): void {
 let draftModel: ModelRef | undefined;
 
 function selectedDraftModel(): ModelRef | undefined {
-  return draftModel ?? availableModel(uiPreferences().defaultModel, app.providers);
+  return (
+    draftModel ??
+    availableModel(uiPreferences().defaultModel, app.providers) ??
+    firstAvailableModel(app.providers)
+  );
 }
 
 let draftCreation: { seq: number; project: string; view: Promise<SessionView | null> } | undefined;

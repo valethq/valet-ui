@@ -835,13 +835,6 @@ function contextWindow(view: SessionView, providers: ProviderModels[]): number |
   return view.contextWindow ?? undefined;
 }
 
-/** The landing page's model: the user's pick, else the first provider's first family. */
-function draftPick(draft: ModelRef | undefined, providers: ProviderModels[]): ModelRef | undefined {
-  if (draft !== undefined) return draft;
-  const first = groupModels(providers)[0];
-  return first === undefined ? undefined : modelSelection(first);
-}
-
 function popIcon(name: IconName): HTMLElement {
   const i = icon(name);
   i.classList.add("fx-pop");
@@ -1753,7 +1746,7 @@ export function createChat(root: HTMLElement, cb: ChatCallbacks): ChatHandle {
         forkCrumb.style.display = "none";
         setShown(queuedBadge, false);
         sessionMenu.style.display = "none";
-        rebuildModels(draftPick(draft, providers), providers);
+        rebuildModels(draft, providers);
         if (messages.querySelector(".landing") === null) {
           clear(messages);
           messages.append(

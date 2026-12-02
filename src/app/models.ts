@@ -69,3 +69,8 @@ export function availableModel(ref: ModelRef | null, providers: ProviderModels[]
   const family = groupModels(providers).find((f) => f.provider === ref.provider && f.key === ref.model);
   return family === undefined ? undefined : modelSelection(family, ref);
 }
+
+export function firstAvailableModel(providers: ProviderModels[]): ModelRef | undefined {
+  const first = groupModels(providers)[0];
+  return first === undefined ? undefined : modelSelection(first);
+}
