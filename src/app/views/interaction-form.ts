@@ -7,17 +7,19 @@ export interface FormField {
   label: string;
   hint?: string;
   required: boolean;
-  kind: "text" | "number" | "integer" | "boolean" | "choice" | "json";
-  choices?: { value: unknown; label: string }[];
+  kind: "text" | "number" | "integer" | "boolean" | "choice" | "multi-choice" | "json";
+  choices?: { value: unknown; label: string; description?: string }[];
+  minItems?: number;
+  maxItems?: number;
   initial?: unknown;
 }
 
-/** What the reader entered, by key: text for typed fields, a flag for checkboxes, a choice index (-1 for none). */
-export type FormRaw = Record<string, string | boolean | number>;
+/** What the reader entered, by key: text, flags, or choice indexes. */
+export type FormRaw = Record<string, string | boolean | number | number[]>;
 
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 
-function choicesOf(s: Obj): { value: unknown; label: string }[] | undefined {
+function choicesOf(s: Obj): { value: unknown; label: string; description?: string }[] | undefined {
   if (Array.isArray(s.enum)) {
     const names = Array.isArray(s.enumNames) ? s.enumNames : [];
     return s.enum.map((value, i) => ({
@@ -30,12 +32,13 @@ function choicesOf(s: Obj): { value: unknown; label: string }[] | undefined {
     return (variants as Obj[]).map((v) => ({
       value: v.const,
       label: typeof v.title === "string" ? v.title : String(v.const),
+      ...(typeof v.description === "string" ? { description: v.description } : {}),
     }));
   }
   return undefined;
 }
 
-/** One field per top-level property of an object schema. Nested objects and arrays become a JSON text field. */
+/** One field per top-level property. Unsupported nested values become a JSON text field. */
 export function formFields(schema: Obj): FormField[] {
   const props = isObj(schema.properties) ? schema.properties : {};
   const required = new Set(Array.isArray(schema.required) ? schema.required : []);
@@ -43,21 +46,26 @@ export function formFields(schema: Obj): FormField[] {
     const s = isObj(raw) ? raw : {};
     const type = Array.isArray(s.type) ? s.type.find((t) => t !== "null") : s.type;
     const choices = choicesOf(s);
+    const itemChoices = type === "array" && isObj(s.items) ? choicesOf(s.items) : undefined;
     const kind: FormField["kind"] =
-      choices !== undefined
-        ? "choice"
-        : type === "boolean" || type === "number" || type === "integer"
-          ? type
-          : type === undefined || type === "string"
-            ? "text"
-            : "json";
+      itemChoices !== undefined
+        ? "multi-choice"
+        : choices !== undefined
+          ? "choice"
+          : type === "boolean" || type === "number" || type === "integer"
+            ? type
+            : type === undefined || type === "string"
+              ? "text"
+              : "json";
     return {
       key,
       label: typeof s.title === "string" && s.title !== "" ? s.title : key,
       ...(typeof s.description === "string" && s.description !== "" ? { hint: s.description } : {}),
       required: required.has(key),
       kind,
-      ...(choices === undefined ? {} : { choices }),
+      ...(kind === "multi-choice" ? { choices: itemChoices } : choices === undefined ? {} : { choices }),
+      ...(typeof s.minItems === "number" ? { minItems: s.minItems } : {}),
+      ...(typeof s.maxItems === "number" ? { maxItems: s.maxItems } : {}),
       ...(s.default === undefined ? {} : { initial: s.default }),
     };
   });
@@ -76,6 +84,19 @@ export function formValues(fields: FormField[], raw: FormRaw): { values: Obj } |
       const choice = typeof v === "number" ? f.choices?.[v] : undefined;
       if (choice !== undefined) values[f.key] = choice.value;
       else if (f.required) return { error: `Choose ${f.label}` };
+      continue;
+    }
+    if (f.kind === "multi-choice") {
+      const selected = Array.isArray(v) ? v : [];
+      const picked = selected
+        .filter((i): i is number => typeof i === "number" && Number.isInteger(i))
+        .map((i) => f.choices?.[i]?.value)
+        .filter((choice) => choice !== undefined);
+      const min = f.minItems ?? (f.required ? 1 : 0);
+      if (picked.length < min) return { error: `Choose at least ${min} ${f.label}` };
+      if (f.maxItems !== undefined && picked.length > f.maxItems)
+        return { error: `Choose no more than ${f.maxItems} ${f.label}` };
+      if (picked.length > 0 || f.required || f.minItems !== undefined) values[f.key] = picked;
       continue;
     }
     const text = typeof v === "string" ? v.trim() : "";
@@ -108,7 +129,7 @@ const PILL_CHOICES = 6;
 /** Draws the fields and reads them back. */
 export function renderForm(fields: FormField[]): { node: HTMLElement; read(): FormRaw } {
   const node = el("div", { class: "dock-form" });
-  const readers: (() => [string, string | boolean | number])[] = [];
+  const readers: (() => [string, string | boolean | number | number[]])[] = [];
   for (const f of fields) {
     const caption = el("span", { class: "dock-label", text: f.required ? `${f.label} *` : f.label });
     const hint = f.hint === undefined ? [] : [el("span", { class: "dock-hint-text", text: f.hint })];
@@ -146,6 +167,38 @@ export function renderForm(fields: FormField[]): { node: HTMLElement; read(): Fo
         node.append(el("label", { class: "dock-field" }, caption, select, ...hint));
         readers.push(() => [f.key, Number(select.value)]);
       }
+      continue;
+    }
+    if (f.kind === "multi-choice") {
+      const initial = Array.isArray(f.initial) ? f.initial : [];
+      const selected = new Set(
+        (f.choices ?? []).flatMap((choice, i) => (initial.includes(choice.value) ? [i] : [])),
+      );
+      const options = (f.choices ?? []).map((choice, i) => {
+        const box = el("input", { type: "checkbox" });
+        box.checked = selected.has(i);
+        box.addEventListener("change", () => {
+          if (box.checked) selected.add(i);
+          else selected.delete(i);
+        });
+        return el(
+          "label",
+          { class: "dock-toggle dock-multi-option" },
+          box,
+          el(
+            "span",
+            {},
+            el("span", { text: choice.label }),
+            ...(choice.description === undefined
+              ? []
+              : [el("span", { class: "dock-hint-text", text: choice.description })]),
+          ),
+        );
+      });
+      node.append(
+        el("div", { class: "dock-field" }, caption, el("div", { class: "dock-multi" }, ...options), ...hint),
+      );
+      readers.push(() => [f.key, [...selected].sort((a, b) => a - b)]);
       continue;
     }
     const input =

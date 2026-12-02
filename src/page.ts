@@ -930,6 +930,9 @@ button.sub-row:hover .icon { color: var(--accent); transform: translateX(3px); }
 .dock-pills { display: flex; flex-wrap: wrap; gap: 4px; }
 .dock-pills button { padding: 5px 12px; border-color: transparent; font-size: 12.5px; color: var(--muted); }
 .dock-pills button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.dock-multi { display: grid; gap: 6px; }
+.dock-multi-option { align-items: flex-start; }
+.dock-multi-option > span { display: grid; gap: 2px; }
 .dock-hint { flex: 1 1 auto; min-width: 0; padding-left: 12px; font-size: 12px; color: var(--muted); --fx-from: translateX(-4px); --fx-blur: 3px; animation: focus-in var(--dur-focus-sm) var(--ease-focus); }
 .dock-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
 .dock-buttons:empty { display: none; }
