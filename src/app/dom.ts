@@ -35,8 +35,8 @@ export function reconcile(parent: HTMLElement, nodes: HTMLElement[]): void {
 
 /** Patches `from` in place to match `to`. Same-tag elements and text nodes are
  * kept, so hover, focus, scroll, selection and listeners on them survive. An
- * image is kept while it shows the same `data-blob` (its src is filled in
- * asynchronously, so a fresh node would flash empty and decode again).
+ * image is kept while it shows the same `data-blob`, preserving its load
+ * state through message updates.
  * `onInsert` sees each element that was added or swapped in, after it is connected. */
 export function morph(from: Element, to: Element, onInsert?: (n: Element) => void): void {
   for (const name of from.getAttributeNames()) if (!to.hasAttribute(name)) from.removeAttribute(name);

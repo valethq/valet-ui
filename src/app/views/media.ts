@@ -1,4 +1,4 @@
-import { blobUrl, releaseBlobUrl } from "../api";
+import { blobHref, blobUrl, releaseBlobUrl } from "../api";
 import { el } from "../dom";
 import { iconButton } from "../icons";
 import type { PartData } from "../types";
@@ -20,47 +20,34 @@ export function galleryItems(root: Element): FileData[] {
   return out;
 }
 
-// Resolved object URLs and natural sizes, so a re-render can build an image
-// that is already loaded: morph() replaces <img> nodes, and a fresh node
-// without a src would flash empty.
-const ready = new Map<string, string>();
+// Preserve the dimensions caption when morph() keeps an already-loaded image.
 const sizes = new Map<string, string>();
 
 /** An <img> for a stored blob that fades in once it has loaded. */
 export function blobImage(d: FileData, cls: string): HTMLImageElement {
-  const known = ready.get(d.blobId);
   const img = el("img", {
-    class: known === undefined ? cls : `${cls} loaded`,
+    class: cls,
     alt: d.name,
     draggable: "false",
     decoding: "async",
     loading: "lazy",
     "data-blob": d.blobId,
   });
-  if (known !== undefined) {
-    img.src = known;
-    return img;
-  }
   img.addEventListener("load", () => {
     img.classList.add("loaded");
     const size = `${img.naturalWidth}×${img.naturalHeight}`;
-    sizes.set(d.blobId, size);
+    if (img.isConnected) sizes.set(d.blobId, size);
     const dim = img.closest("figure")?.querySelector(".dim");
     if (dim) dim.textContent = size;
   });
-  blobUrl(d.blobId)
-    .then((url) => {
-      ready.set(d.blobId, url);
-      img.src = url;
-    })
-    .catch(() => {});
+  img.src = blobHref(d.blobId);
   return img;
 }
 
 /** Frees the object URLs of blobs no chat on screen uses; one shown again is fetched again. */
 export function releaseBlobs(ids: Iterable<string>): void {
   for (const id of ids) {
-    ready.delete(id);
+    sizes.delete(id);
     releaseBlobUrl(id);
   }
 }

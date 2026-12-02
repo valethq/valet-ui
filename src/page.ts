@@ -976,7 +976,7 @@ button.sub-row:hover .icon { color: var(--accent); transform: translateX(3px); }
 .attach-chip .attach-remove .icon { width: 14px; height: 14px; }
 .attach-thumb { width: 28px; height: 28px; flex: none; object-fit: cover; border-radius: 6px; }
 .attach-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Images come into focus once loaded; blobImage() marks cached ones loaded at once. */
+/* Images come into focus once loaded. */
 .media-img { opacity: 0; filter: blur(var(--blur-md)); transition: opacity .3s var(--ease-focus), filter var(--dur-focus) var(--ease-focus), transform var(--dur-focus) var(--ease-focus); }
 .media-img.loaded { opacity: 1; filter: none; }
 
