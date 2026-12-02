@@ -17,7 +17,7 @@ describe("bundled fonts", () => {
   });
 
   test("the page declares each one, so a theme can use it by family name", () => {
-    const html = indexHtml();
+    const html = indexHtml([]);
     for (const f of BUNDLED_FONTS)
       expect(html).toContain(`font-family: "${f.family}"; src: url("/fonts/${f.id}.woff2")`);
     expect(fontFaceCss()).toContain(

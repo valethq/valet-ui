@@ -1,9 +1,16 @@
 import { fontFaceCss } from "./app/bundled-fonts";
 import { logoPairCss } from "./app/logo-pair";
-import { themeBootScript, themeCss } from "./app/themes";
+import {
+  CUSTOM_STYLE_ID,
+  defaultThemeCss,
+  type Theme,
+  THEME_CATALOG_ID,
+  THEME_STYLE_ID,
+  themeBootScript,
+  themeCss,
+} from "./app/themes";
 
 const CSS = `
-${themeCss()}
 @property --sb-w { syntax: "<length>"; inherits: false; initial-value: 232px; }
 @property --fv-w { syntax: "<length>"; inherits: false; initial-value: 560px; }
 :root {
@@ -1909,7 +1916,8 @@ button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accen
 
 export const bootScript = themeBootScript;
 
-export function indexHtml(preload: string[] = []): string {
+export function indexHtml(themes: Theme[], preload: string[] = []): string {
+  const catalog = JSON.stringify(themes).replaceAll("<", "\\u003c");
   const links = preload.map((path) => `<link rel="modulepreload" href="${path}">`).join("\n");
   return `<!doctype html>
 <html lang="en">
@@ -1918,7 +1926,12 @@ export function indexHtml(preload: string[] = []): string {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>valet</title>
 ${links}
-<style>${CSS}</style>
+<style id="${CUSTOM_STYLE_ID}"></style>
+<style>${defaultThemeCss(themes[0])}
+${themeCss(themes)}
+${CSS}</style>
+<style id="${THEME_STYLE_ID}"></style>
+<script type="application/json" id="${THEME_CATALOG_ID}">${catalog}</script>
 <script>${bootScript}</script>
 </head>
 <body>

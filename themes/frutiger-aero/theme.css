@@ -1,0 +1,520 @@
+:root {
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-xl: 24px;
+}
+body {
+  background: #2b8be0;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    url("https://frutigeraeroarchive.org/images/introduction/asadal.jpg") center 62% / cover no-repeat,
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201600%20900%22%20preserveAspectRatio%3D%22xMidYMid%20slice%22%3E%0A%20%20%3Cdefs%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22sky%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%22%20stop-color%3D%22%230874d6%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220.48%22%20stop-color%3D%22%2338b9ef%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23c9f4ff%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3CradialGradient%20id%3D%22sun%22%20cx%3D%220.5%22%20cy%3D%220.5%22%20r%3D%220.5%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23ffffff%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220.18%22%20stop-color%3D%22%23ffffff%22%20stop-opacity%3D%220.96%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220.42%22%20stop-color%3D%22%23bffff7%22%20stop-opacity%3D%220.66%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%221%22%20stop-color%3D%22%235cc8ff%22%20stop-opacity%3D%220%22%2F%3E%0A%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22water%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%22%20stop-color%3D%22%238be8ff%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220.5%22%20stop-color%3D%22%2329a9dd%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230a74b8%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22grass%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%22%20stop-color%3D%22%239bea61%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220.55%22%20stop-color%3D%22%2343bd3f%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23168435%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22glassTower%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23d9fbff%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220.42%22%20stop-color%3D%22%234da8d5%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23153e78%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3CradialGradient%20id%3D%22bubble%22%20cx%3D%220.34%22%20cy%3D%220.26%22%20r%3D%220.78%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23ffffff%22%20stop-opacity%3D%220.55%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220.2%22%20stop-color%3D%22%23c8fbff%22%20stop-opacity%3D%220.18%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220.68%22%20stop-color%3D%22%234bc7ff%22%20stop-opacity%3D%220.08%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220.92%22%20stop-color%3D%22%23aef7ff%22%20stop-opacity%3D%220.28%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23ffffff%22%20stop-opacity%3D%220.52%22%2F%3E%0A%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22wing%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%22%20stop-color%3D%22%2369f4ff%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220.48%22%20stop-color%3D%22%23247fe4%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%221%22%20stop-color%3D%22%234d2ea8%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3Cfilter%20id%3D%22soft%22%3E%3CfeGaussianBlur%20stdDeviation%3D%228%22%2F%3E%3C%2Ffilter%3E%0A%20%20%20%20%3Cfilter%20id%3D%22cloudSoft%22%3E%3CfeGaussianBlur%20stdDeviation%3D%222.4%22%2F%3E%3C%2Ffilter%3E%0A%20%20%20%20%3CclipPath%20id%3D%22orbClip%22%3E%3Ccircle%20cx%3D%22770%22%20cy%3D%22326%22%20r%3D%22268%22%2F%3E%3C%2FclipPath%3E%0A%20%20%20%20%3Cpath%20id%3D%22spark%22%20d%3D%22M0%20-18%20L4.5%20-4.5%20L18%200%20L4.5%204.5%20L0%2018%20L-4.5%204.5%20L-18%200%20L-4.5%20-4.5%20Z%22%2F%3E%0A%20%20%3C%2Fdefs%3E%0A%0A%20%20%3Crect%20width%3D%221600%22%20height%3D%22900%22%20fill%3D%22url(%23sky)%22%2F%3E%0A%20%20%3Ccircle%20cx%3D%221348%22%20cy%3D%22132%22%20r%3D%22330%22%20fill%3D%22url(%23sun)%22%2F%3E%0A%20%20%3Ccircle%20cx%3D%221348%22%20cy%3D%22132%22%20r%3D%2284%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.82%22%20filter%3D%22url(%23soft)%22%2F%3E%0A%20%20%3Cellipse%20cx%3D%221325%22%20cy%3D%22132%22%20rx%3D%22230%22%20ry%3D%2218%22%20fill%3D%22%23c9ffff%22%20opacity%3D%220.28%22%20transform%3D%22rotate(-18%201325%20132)%22%2F%3E%0A%20%20%3Cellipse%20cx%3D%221350%22%20cy%3D%22145%22%20rx%3D%22330%22%20ry%3D%2210%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.2%22%20transform%3D%22rotate(-18%201350%20145)%22%2F%3E%0A%0A%20%20%3Cg%20fill%3D%22%23ffffff%22%20filter%3D%22url(%23cloudSoft)%22%3E%0A%20%20%20%20%3Cg%20opacity%3D%220.92%22%3E%0A%20%20%20%20%20%20%3Cellipse%20cx%3D%22198%22%20cy%3D%22146%22%20rx%3D%22112%22%20ry%3D%2235%22%2F%3E%0A%20%20%20%20%20%20%3Cellipse%20cx%3D%22268%22%20cy%3D%22126%22%20rx%3D%2276%22%20ry%3D%2242%22%2F%3E%0A%20%20%20%20%20%20%3Cellipse%20cx%3D%22116%22%20cy%3D%22132%22%20rx%3D%2260%22%20ry%3D%2230%22%2F%3E%0A%20%20%20%20%3C%2Fg%3E%0A%20%20%20%20%3Cg%20opacity%3D%220.78%22%3E%0A%20%20%20%20%20%20%3Cellipse%20cx%3D%221035%22%20cy%3D%22205%22%20rx%3D%22124%22%20ry%3D%2234%22%2F%3E%0A%20%20%20%20%20%20%3Cellipse%20cx%3D%221118%22%20cy%3D%22187%22%20rx%3D%2268%22%20ry%3D%2238%22%2F%3E%0A%20%20%20%20%20%20%3Cellipse%20cx%3D%22948%22%20cy%3D%22190%22%20rx%3D%2264%22%20ry%3D%2228%22%2F%3E%0A%20%20%20%20%3C%2Fg%3E%0A%20%20%20%20%3Cg%20opacity%3D%220.64%22%3E%0A%20%20%20%20%20%20%3Cellipse%20cx%3D%22545%22%20cy%3D%22112%22%20rx%3D%22112%22%20ry%3D%2230%22%2F%3E%0A%20%20%20%20%20%20%3Cellipse%20cx%3D%22620%22%20cy%3D%2298%22%20rx%3D%2258%22%20ry%3D%2234%22%2F%3E%0A%20%20%20%20%3C%2Fg%3E%0A%20%20%20%20%3Cg%20opacity%3D%220.82%22%3E%0A%20%20%20%20%20%20%3Cellipse%20cx%3D%221410%22%20cy%3D%22360%22%20rx%3D%22142%22%20ry%3D%2231%22%2F%3E%0A%20%20%20%20%20%20%3Cellipse%20cx%3D%221490%22%20cy%3D%22342%22%20rx%3D%2272%22%20ry%3D%2237%22%2F%3E%0A%20%20%20%20%3C%2Fg%3E%0A%20%20%3C%2Fg%3E%0A%0A%20%20%3Cg%20clip-path%3D%22url(%23orbClip)%22%3E%0A%20%20%20%20%3Ccircle%20cx%3D%22770%22%20cy%3D%22326%22%20r%3D%22268%22%20fill%3D%22%231b91df%22%20opacity%3D%220.2%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M520%20254%20C620%20160%20735%20208%20800%20150%20C895%2064%201030%20152%201038%20306%20C930%20262%20880%20352%20780%20324%20C678%20294%20620%20350%20520%20254%20Z%22%20fill%3D%22%23ffffff%22%20opacity%3D%220.2%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M548%20430%20C650%20382%20718%20466%20812%20414%20C918%20356%20962%20450%201054%20414%20L1054%20604%20L520%20604%20Z%22%20fill%3D%22%2365e3ff%22%20opacity%3D%220.18%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M606%20196%20C690%20224%20748%20186%20820%20238%20C884%20284%20944%20244%201002%20300%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%2224%22%20opacity%3D%220.18%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M580%20378%20C690%20330%20762%20390%20844%20342%20C920%20298%20968%20330%201028%20366%22%20fill%3D%22none%22%20stroke%3D%22%23b7fbff%22%20stroke-width%3D%2215%22%20opacity%3D%220.22%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%3C%2Fg%3E%0A%20%20%3Ccircle%20cx%3D%22770%22%20cy%3D%22326%22%20r%3D%22268%22%20fill%3D%22url(%23bubble)%22%20stroke%3D%22%23e8ffff%22%20stroke-width%3D%224%22%20opacity%3D%220.82%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M590%20160%20C520%20236%20500%20332%20532%20428%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%2213%22%20opacity%3D%220.48%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M930%20128%20C1014%20184%201060%20270%201056%20366%22%20fill%3D%22none%22%20stroke%3D%22%23b7ffff%22%20stroke-width%3D%227%22%20opacity%3D%220.38%22%20stroke-linecap%3D%22round%22%2F%3E%0A%0A%20%20%3Cg%20opacity%3D%220.92%22%3E%0A%20%20%20%20%3Crect%20x%3D%2294%22%20y%3D%22472%22%20width%3D%2242%22%20height%3D%22100%22%20fill%3D%22url(%23glassTower)%22%2F%3E%0A%20%20%20%20%3Crect%20x%3D%22145%22%20y%3D%22420%22%20width%3D%2250%22%20height%3D%22152%22%20fill%3D%22url(%23glassTower)%22%2F%3E%0A%20%20%20%20%3Crect%20x%3D%22207%22%20y%3D%22468%22%20width%3D%2268%22%20height%3D%22104%22%20fill%3D%22url(%23glassTower)%22%2F%3E%0A%20%20%20%20%3Crect%20x%3D%22288%22%20y%3D%22392%22%20width%3D%2256%22%20height%3D%22180%22%20fill%3D%22url(%23glassTower)%22%2F%3E%0A%20%20%20%20%3Crect%20x%3D%22354%22%20y%3D%22450%22%20width%3D%2288%22%20height%3D%22122%22%20fill%3D%22url(%23glassTower)%22%2F%3E%0A%20%20%20%20%3Crect%20x%3D%22455%22%20y%3D%22424%22%20width%3D%2248%22%20height%3D%22148%22%20fill%3D%22url(%23glassTower)%22%2F%3E%0A%20%20%20%20%3Crect%20x%3D%22515%22%20y%3D%22380%22%20width%3D%2272%22%20height%3D%22192%22%20fill%3D%22url(%23glassTower)%22%2F%3E%0A%20%20%20%20%3Crect%20x%3D%22600%22%20y%3D%22452%22%20width%3D%2284%22%20height%3D%22120%22%20fill%3D%22url(%23glassTower)%22%2F%3E%0A%20%20%20%20%3Crect%20x%3D%22700%22%20y%3D%22404%22%20width%3D%2244%22%20height%3D%22168%22%20fill%3D%22url(%23glassTower)%22%2F%3E%0A%20%20%20%20%3Crect%20x%3D%22756%22%20y%3D%22430%22%20width%3D%2292%22%20height%3D%22142%22%20fill%3D%22url(%23glassTower)%22%2F%3E%0A%20%20%20%20%3Crect%20x%3D%22860%22%20y%3D%22374%22%20width%3D%2255%22%20height%3D%22198%22%20fill%3D%22url(%23glassTower)%22%2F%3E%0A%20%20%20%20%3Crect%20x%3D%22930%22%20y%3D%22442%22%20width%3D%2296%22%20height%3D%22130%22%20fill%3D%22url(%23glassTower)%22%2F%3E%0A%20%20%20%20%3Crect%20x%3D%221042%22%20y%3D%22458%22%20width%3D%2248%22%20height%3D%22114%22%20fill%3D%22url(%23glassTower)%22%2F%3E%0A%20%20%20%20%3Cg%20stroke%3D%22%23d7fbff%22%20stroke-width%3D%222%22%20opacity%3D%220.42%22%3E%0A%20%20%20%20%20%20%3Cpath%20d%3D%22M160%20430%20V560%20M302%20402%20V560%20M532%20392%20V560%20M875%20386%20V560%22%2F%3E%0A%20%20%20%20%20%20%3Cpath%20d%3D%22M145%20470%20H195%20M288%20446%20H344%20M515%20430%20H587%20M860%20426%20H915%22%2F%3E%0A%20%20%20%20%3C%2Fg%3E%0A%20%20%3C%2Fg%3E%0A%0A%20%20%3Cpath%20d%3D%22M0%20548%20C180%20526%20288%20554%20438%20536%20C618%20514%20750%20542%20930%20526%20C1130%20508%201320%20526%201600%20500%20L1600%20660%20L0%20660%20Z%22%20fill%3D%22%23316f3e%22%20opacity%3D%220.72%22%2F%3E%0A%20%20%3Crect%20x%3D%220%22%20y%3D%22548%22%20width%3D%221600%22%20height%3D%22108%22%20fill%3D%22url(%23water)%22%20opacity%3D%220.9%22%2F%3E%0A%20%20%3Cg%20stroke%3D%22%23d9ffff%22%20stroke-linecap%3D%22round%22%20opacity%3D%220.42%22%3E%0A%20%20%20%20%3Cpath%20d%3D%22M110%20584%20H390%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M640%20570%20H920%22%20stroke-width%3D%223%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M1090%20604%20H1460%22%20stroke-width%3D%225%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M300%20626%20H650%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%3C%2Fg%3E%0A%0A%20%20%3Cpath%20d%3D%22M0%20650%20C190%20580%20340%20626%20500%20604%20C730%20570%20874%20646%201070%20606%20C1260%20568%201420%20612%201600%20560%20L1600%20900%20L0%20900%20Z%22%20fill%3D%22url(%23grass)%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M0%20742%20C190%20690%20348%20724%20540%20696%20C750%20666%20950%20732%201160%20692%20C1348%20656%201486%20700%201600%20674%20L1600%20900%20L0%20900%20Z%22%20fill%3D%22%23159444%22%20opacity%3D%220.66%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M0%20842%20C220%20798%20430%20846%20650%20806%20C884%20764%201110%20842%201330%20792%20C1448%20766%201530%20780%201600%20760%20L1600%20900%20L0%20900%20Z%22%20fill%3D%22%23087232%22%20opacity%3D%220.5%22%2F%3E%0A%0A%20%20%3Cg%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-linecap%3D%22round%22%20opacity%3D%220.78%22%3E%0A%20%20%20%20%3Ccircle%20cx%3D%22156%22%20cy%3D%2290%22%20r%3D%2286%22%20fill%3D%22url(%23bubble)%22%20stroke-width%3D%223%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M104%2042%20C78%2072%2068%20108%2078%20142%22%20stroke-width%3D%227%22%20opacity%3D%220.58%22%2F%3E%0A%20%20%20%20%3Ccircle%20cx%3D%221198%22%20cy%3D%22662%22%20r%3D%2278%22%20fill%3D%22url(%23bubble)%22%20stroke-width%3D%223%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M1152%20620%20C1130%20646%201124%20680%201134%20708%22%20stroke-width%3D%226%22%20opacity%3D%220.58%22%2F%3E%0A%20%20%20%20%3Ccircle%20cx%3D%221405%22%20cy%3D%22548%22%20r%3D%2248%22%20fill%3D%22url(%23bubble)%22%20stroke-width%3D%222.5%22%2F%3E%0A%20%20%20%20%3Ccircle%20cx%3D%221332%22%20cy%3D%22724%22%20r%3D%2258%22%20fill%3D%22url(%23bubble)%22%20stroke-width%3D%222.5%22%2F%3E%0A%20%20%3C%2Fg%3E%0A%0A%20%20%3Cg%20transform%3D%22translate(1258%20616)%20rotate(-12)%22%3E%0A%20%20%20%20%3Cpath%20d%3D%22M0%200%20C-46%20-52%20-94%20-48%20-104%20-4%20C-74%2024%20-36%2024%200%200%20Z%22%20fill%3D%22url(%23wing)%22%20stroke%3D%22%2314224d%22%20stroke-width%3D%225%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M8%202%20C50%20-46%2098%20-38%20104%208%20C70%2034%2034%2030%208%202%20Z%22%20fill%3D%22url(%23wing)%22%20stroke%3D%22%2314224d%22%20stroke-width%3D%225%22%2F%3E%0A%20%20%20%20%3Cellipse%20cx%3D%222%22%20cy%3D%2210%22%20rx%3D%229%22%20ry%3D%2228%22%20fill%3D%22%2317224d%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M-2%20-16%20C-18%20-34%20-30%20-36%20-38%20-44%20M8%20-16%20C24%20-34%2036%20-36%2044%20-44%22%20fill%3D%22none%22%20stroke%3D%22%2317224d%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%3C%2Fg%3E%0A%0A%20%20%3Cg%20fill%3D%22%23ffffff%22%20opacity%3D%220.86%22%3E%0A%20%20%20%20%3Cuse%20href%3D%22%23spark%22%20transform%3D%22translate(1080%20476)%20scale(0.72)%22%2F%3E%0A%20%20%20%20%3Cuse%20href%3D%22%23spark%22%20transform%3D%22translate(1184%20732)%20scale(0.58)%22%2F%3E%0A%20%20%20%20%3Cuse%20href%3D%22%23spark%22%20transform%3D%22translate(1458%20650)%20scale(0.48)%22%2F%3E%0A%20%20%20%20%3Cuse%20href%3D%22%23spark%22%20transform%3D%22translate(500%20188)%20scale(0.44)%22%2F%3E%0A%20%20%20%20%3Cuse%20href%3D%22%23spark%22%20transform%3D%22translate(890%20108)%20scale(0.5)%22%2F%3E%0A%20%20%3C%2Fg%3E%0A%3C%2Fsvg%3E")
+    center / cover no-repeat;
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: -12vmax;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      circle at 9% 30%,
+      transparent 0 4.5vmax,
+      rgba(255, 255, 255, 0.7) 4.65vmax 4.85vmax,
+      rgba(120, 220, 255, 0.28) 5vmax 5.6vmax,
+      transparent 5.75vmax
+    ),
+    radial-gradient(
+      circle at 88% 70%,
+      transparent 0 3vmax,
+      rgba(255, 255, 255, 0.62) 3.12vmax 3.3vmax,
+      rgba(120, 220, 255, 0.26) 3.45vmax 4vmax,
+      transparent 4.15vmax
+    ),
+    radial-gradient(
+      circle at 64% 84%,
+      transparent 0 2vmax,
+      rgba(255, 255, 255, 0.6) 2.1vmax 2.26vmax,
+      rgba(140, 255, 200, 0.24) 2.4vmax 2.8vmax,
+      transparent 2.95vmax
+    ),
+    radial-gradient(
+      circle at 30% 72%,
+      transparent 0 1.4vmax,
+      rgba(255, 255, 255, 0.56) 1.5vmax 1.64vmax,
+      transparent 1.8vmax
+    );
+  opacity: 0.8;
+  animation: aero-bubbles 26s ease-in-out infinite alternate;
+}
+@keyframes aero-bubbles {
+  from {
+    transform: translate3d(-1.5vmax, 3vmax, 0);
+  }
+  to {
+    transform: translate3d(1.5vmax, -3vmax, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body::after {
+    animation: none;
+  }
+}
+* {
+  scrollbar-color: #3fb6ea rgba(255, 255, 255, 0.25);
+}
+::selection {
+  background: rgba(51, 153, 255, 0.35);
+}
+
+button:not([class]),
+button.primary,
+.icon-btn,
+.chip,
+.dock-btn,
+.pp-btn,
+.fb-pick,
+.blk-button,
+.set-discard,
+.fv-seg-btn,
+.dock-pills button,
+.auth button {
+  border: 1px solid #6fa9c9;
+  background: linear-gradient(180deg, #ffffff 0%, #e4f5fc 49%, #bfe5f5 50%, #dcf4fc 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 2px rgba(0, 90, 150, 0.18),
+    0 1px 2px rgba(0, 50, 90, 0.25);
+  color: #0d3a58;
+}
+button:not([class]):hover:not(:disabled),
+button:not([class])[aria-expanded="true"],
+button.primary:hover:not(:disabled),
+button.primary[aria-expanded="true"],
+.icon-btn:hover:not(:disabled),
+.icon-btn[aria-expanded="true"],
+.chip:hover:not(:disabled),
+.chip[aria-expanded="true"],
+.dock-btn:hover:not(:disabled),
+.dock-btn[aria-expanded="true"],
+.pp-btn:hover:not(:disabled),
+.pp-btn[aria-expanded="true"],
+.fb-pick:hover:not(:disabled),
+.fb-pick[aria-expanded="true"],
+.blk-button:hover:not(:disabled),
+.blk-button[aria-expanded="true"],
+.set-discard:hover:not(:disabled),
+.set-discard[aria-expanded="true"],
+.fv-seg-btn:hover:not(:disabled),
+.fv-seg-btn[aria-expanded="true"],
+.dock-pills button:hover:not(:disabled),
+.dock-pills button[aria-expanded="true"],
+.auth button:hover:not(:disabled),
+.auth button[aria-expanded="true"] {
+  border-color: #3c9bd2;
+  background: linear-gradient(180deg, #f6fdff 0%, #c8eefc 49%, #86d4f4 50%, #bdeafb 100%);
+  color: #052e4a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 2px rgba(0, 90, 150, 0.18),
+    0 0 8px rgba(40, 190, 255, 0.7);
+}
+:is(
+  button:not([class]),
+  button.primary,
+  .icon-btn,
+  .chip,
+  .dock-btn,
+  .pp-btn,
+  .fb-pick,
+  .blk-button,
+  .set-discard,
+  .fv-seg-btn,
+  .dock-pills button,
+  .auth button
+):active:not(:disabled) {
+  background: linear-gradient(180deg, #bfe6f6 0%, #9dd8f1 49%, #74c6ec 50%, #a4dcf3 100%);
+}
+.msg .meta .copy-btn,
+.msg .meta .fork-btn,
+.msg .bubble .code-copy,
+.session-item .row-more,
+.attach-remove,
+.menu-aside {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+input[type="text"],
+input[type="password"],
+.session-search,
+.menu-search,
+.fb-new-input,
+.fb-path,
+.pp-name,
+.dock-field :is(input:not([type="checkbox"]), select, textarea) {
+  border: 1px solid #8fb9d2;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: inset 0 1px 2px rgba(0, 60, 100, 0.18);
+}
+input:focus,
+.session-search:focus-within,
+.dock-field :is(input, select, textarea):focus {
+  border-color: #3c9bd2;
+  box-shadow:
+    inset 0 1px 2px rgba(0, 60, 100, 0.18),
+    0 0 6px rgba(40, 190, 255, 0.6);
+}
+
+.sidebar,
+.composer,
+.modal,
+.menu,
+.toast {
+  background:
+    linear-gradient(
+      115deg,
+      transparent 18%,
+      rgba(255, 255, 255, 0.22) 19%,
+      transparent 30%,
+      transparent 58%,
+      rgba(255, 255, 255, 0.14) 59%,
+      transparent 66%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.72),
+      rgba(214, 242, 252, 0.5) 40%,
+      rgba(160, 222, 245, 0.46)
+    );
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+    inset 0 1px 0 #fff,
+    0 0 0 1px rgba(0, 72, 120, 0.28),
+    0 22px 50px -22px rgba(0, 50, 100, 0.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.8);
+  backdrop-filter: blur(18px) saturate(1.8);
+}
+.modal,
+.menu {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(226, 245, 253, 0.9));
+}
+.sidebar-head {
+  margin: 6px 6px 4px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  border-radius: 24px 24px 10px 10px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.85) 0%,
+    rgba(206, 238, 252, 0.7) 49%,
+    rgba(132, 205, 238, 0.62) 50%,
+    rgba(180, 228, 248, 0.7) 100%
+  );
+  border-bottom: 1px solid rgba(0, 90, 150, 0.25);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 1px 0 rgba(255, 255, 255, 0.6);
+}
+.sidebar .brand {
+  color: #0a4f8a;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-shadow:
+    0 1px 0 #fff,
+    0 0 10px rgba(255, 255, 255, 0.9);
+}
+.chat-header {
+  background: none;
+}
+.chat-header .title-group {
+  padding: 4px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.85) 0%,
+    rgba(206, 238, 252, 0.7) 49%,
+    rgba(132, 205, 238, 0.62) 50%,
+    rgba(180, 228, 248, 0.7) 100%
+  );
+  border-bottom: 1px solid rgba(0, 90, 150, 0.25);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 0 0 1px rgba(0, 72, 120, 0.25),
+    0 4px 12px -4px rgba(0, 50, 100, 0.5);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.chat-header .session-title,
+.md-h {
+  color: #083e66;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.modal-head {
+  margin: 6px 6px 0;
+  padding: 10px 10px 10px 18px;
+  border-radius: 18px 18px 6px 6px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.85) 0%,
+    rgba(206, 238, 252, 0.7) 49%,
+    rgba(132, 205, 238, 0.62) 50%,
+    rgba(180, 228, 248, 0.7) 100%
+  );
+  border-bottom: 1px solid rgba(0, 90, 150, 0.25);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 1px 0 rgba(255, 255, 255, 0.6);
+}
+.modal-head h2 {
+  color: #083e66;
+  font-weight: 600;
+  text-shadow:
+    0 0 8px #fff,
+    0 1px 0 #fff;
+}
+.composer-wrap::before {
+  display: none;
+}
+
+.session-row {
+  border: 1px solid transparent;
+  color: #164d72;
+}
+.hint.conn {
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 50, 100, 0.9);
+}
+.session-row:hover {
+  border-color: #a8d8f0;
+  background: linear-gradient(180deg, rgba(250, 253, 255, 0.9), rgba(220, 241, 252, 0.8));
+  color: #083e66;
+}
+.session-row.open {
+  border-color: #6bb6e2;
+  background: linear-gradient(180deg, #f2faff 0%, #d6effc 49%, #b3e1f8 50%, #cbebfb 100%);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 0 6px rgba(40, 190, 255, 0.45);
+  color: #052e4a;
+}
+.dot {
+  box-shadow:
+    inset 0 -2px 2px rgba(0, 0, 0, 0.2),
+    inset 0 2px 1px rgba(255, 255, 255, 0.8),
+    0 0 6px rgba(80, 220, 255, 0.6);
+}
+
+.landing {
+  color: #fff;
+  font-weight: 600;
+  text-shadow:
+    0 1px 2px rgba(0, 50, 110, 0.7),
+    0 0 24px rgba(0, 90, 180, 0.6);
+}
+.msg.assistant .bubble,
+.msg.system .bubble,
+.msg.tool .bubble {
+  padding: 12px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(232, 247, 255, 0.74));
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 0 0 1px rgba(0, 72, 120, 0.18),
+    0 10px 26px -14px rgba(0, 50, 100, 0.6);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  backdrop-filter: blur(14px) saturate(1.5);
+}
+.msg.user .bubble {
+  border: 1px solid #2a8fc9;
+  border-radius: 18px 18px 6px 18px;
+  background: linear-gradient(180deg, #c6f3ff 0%, #5fcff5 49%, #14a6e6 50%, #43c4f2 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.25),
+    0 0 12px rgba(40, 190, 255, 0.5),
+    0 6px 16px -8px rgba(0, 50, 100, 0.6);
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 60, 110, 0.65);
+}
+.msg.system.bare .bubble {
+  padding: 0 2px;
+  border: none;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.msg .meta {
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 50, 100, 0.8);
+}
+.msg .bubble a {
+  color: #0066cc;
+}
+.msg.user .bubble a {
+  color: #fff;
+}
+.dock-cmd,
+.dock-detail pre,
+.msg .bubble pre {
+  border: 1px solid #0c4e7a;
+  background: linear-gradient(180deg, #0f5d8f, #073457);
+  color: #e6faff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 18px 18px -18px rgba(255, 255, 255, 0.35);
+}
+.msg .bubble pre code {
+  color: inherit;
+}
+.msg .bubble p > code,
+.msg .bubble code.inline {
+  border: 1px solid #b6dcef;
+  background: #eaf7fd;
+  color: #0a4f7c;
+}
+.msg .bubble .md-quote {
+  border-left-color: #2fb3ea;
+  color: #2a5f80;
+}
+.md-table,
+.part-row[open] .body,
+.sub-card,
+.part-file,
+.attach-chip {
+  border-color: #a8d3ea;
+  background: rgba(244, 251, 255, 0.78);
+  box-shadow: inset 0 1px 0 #fff;
+}
+.part-row[open] .body {
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-left: 0;
+  border-left: 1px solid #a8d3ea;
+}
+.divider span {
+  background: linear-gradient(180deg, #ffffff 0%, #e4f5fc 49%, #bfe5f5 50%, #dcf4fc 100%);
+  border: 1px solid #9cc8df;
+}
+.file-link,
+.stream-link {
+  border-color: #9cc8df;
+  background: linear-gradient(180deg, #ffffff 0%, #e4f5fc 49%, #bfe5f5 50%, #dcf4fc 100%);
+  box-shadow: inset 0 1px 0 #fff;
+}
+
+.composer:focus-within {
+  border-color: #fff;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 0 0 1px rgba(0, 110, 180, 0.5),
+    0 0 16px rgba(40, 190, 255, 0.7),
+    0 22px 50px -22px rgba(0, 50, 100, 0.6);
+}
+.composer textarea {
+  color: #062f4c;
+}
+.composer textarea::placeholder {
+  color: #5585a3;
+}
+.composer .send,
+.composer .stop {
+  position: relative;
+  overflow: hidden;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #003f7a;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 78%, #7ff0ff 0, #0a9fe6 42%, #004f9e 78%);
+  color: #fff;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+    0 0 14px rgba(40, 190, 255, 0.7),
+    0 3px 6px rgba(0, 40, 80, 0.35);
+}
+.composer .stop {
+  background: radial-gradient(circle at 50% 78%, #ffb38a 0, #f2502c 42%, #9e1a08 78%);
+  border-color: #7a1205;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+    0 0 14px rgba(255, 110, 60, 0.7),
+    0 3px 6px rgba(80, 20, 0, 0.35);
+}
+.composer .send::before,
+.composer .stop::before {
+  content: "";
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: 4%;
+  height: 48%;
+  border-radius: 50% 50% 45% 45% / 70% 70% 30% 30%;
+  background: linear-gradient(rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.15));
+  pointer-events: none;
+}
+.composer .send .icon,
+.composer .stop .icon {
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 1px 1px rgba(0, 40, 90, 0.7));
+}
+.composer .send:hover:not(:disabled) {
+  background: radial-gradient(circle at 50% 78%, #b4f8ff 0, #22b8f5 42%, #0062bd 78%);
+  color: #fff;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.4),
+    0 0 20px rgba(60, 210, 255, 0.95),
+    0 3px 6px rgba(0, 40, 80, 0.35);
+}
+.composer .send:disabled {
+  background: radial-gradient(circle at 50% 78%, #f4fbff 0, #b9d6e4 42%, #7fa3b8 78%);
+  border-color: #6f93a8;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+.dock-btn.primary,
+.dock-pills button[aria-pressed="true"] {
+  border-color: #2a8fc9;
+  background: linear-gradient(180deg, #c6f3ff 0%, #5fcff5 49%, #14a6e6 50%, #43c4f2 100%);
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 60, 110, 0.65);
+}
+.drop-overlay {
+  background: rgba(225, 246, 255, 0.9);
+}
+
+.modal-backdrop {
+  background: rgba(10, 60, 110, 0.3);
+}
+.menu-item:hover,
+.menu-item:focus-visible,
+.menu-row:hover,
+.menu-row:focus-within,
+.settings-tab:hover,
+.settings-nav-row:hover {
+  background: linear-gradient(180deg, rgba(250, 253, 255, 0.95), rgba(214, 239, 252, 0.9));
+  box-shadow: inset 0 0 0 1px #a8d8f0;
+}
+.settings-tab[aria-selected="true"],
+.menu-item.selected {
+  background: linear-gradient(180deg, #f2faff 0%, #d6effc 49%, #b3e1f8 50%, #cbebfb 100%);
+  box-shadow:
+    inset 0 0 0 1px #6bb6e2,
+    inset 0 1px 0 #fff;
+  color: #052e4a;
+}
+.context-bar .tip {
+  background: rgba(240, 250, 255, 0.95);
+}

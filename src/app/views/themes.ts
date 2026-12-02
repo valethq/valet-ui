@@ -196,7 +196,7 @@ interface PaneHooks {
 }
 
 /** The right-hand side: a clickable preview, the colour swatches and fonts.
- * Built-in themes are shown read-only. */
+ * Installed themes are shown read-only. */
 function pane(t: Theme, hooks: PaneHooks): HTMLElement {
   const editable = t.custom === true;
   // The preview repaints on every input; the stylesheet and storage are rewritten once the edit settles
@@ -389,7 +389,7 @@ function pane(t: Theme, hooks: PaneHooks): HTMLElement {
         el("span", {
           class: "pane-sub",
           text: [
-            "Built-in",
+            "Installed",
             t.scheme === "dark" ? "Dark" : "Light",
             ...(t.css ? ["Custom CSS"] : []),
             ...(t.effect ? [EFFECTS[t.effect]?.label ?? t.effect] : []),
@@ -530,7 +530,7 @@ function pane(t: Theme, hooks: PaneHooks): HTMLElement {
       { class: "field-desc pane-hint" },
       editable
         ? "Click the preview or a swatch to edit its color."
-        : "Built-in themes are read-only. Click Customize to make a copy.",
+        : "Installed themes are read-only. Click Customize to make a copy.",
     ),
     group("Base", BASE, true, ...extras),
     ...GROUPS.map(([title, keys]) => group(title, keys)),
@@ -591,7 +591,7 @@ export function themeSection(): HTMLElement {
     lists.replaceChildren(
       ...(mine.length > 0 ? [grid("Yours", mine)] : []),
       grid(
-        "Built-in",
+        "Installed",
         allThemes().filter((t) => t.custom !== true),
       ),
     );

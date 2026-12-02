@@ -1,5 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
 import type { PluginContext } from "@valethq/sdk";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import plugin from "../src/index";
 import type { UiConfig } from "../src/server";
 
@@ -11,8 +14,11 @@ afterEach(async () => {
 async function activate(config: UiConfig) {
   const urls: string[] = [];
   const listeners: ((next: UiConfig, prev: UiConfig) => Promise<void>)[] = [];
+  const data = await mkdtemp(join(tmpdir(), "valet-ui-plugin-"));
+  disposers.push(() => rm(data, { recursive: true, force: true }));
   const ctx = {
     config,
+    paths: { data },
     scopes: { define: () => undefined },
     http: { route: () => undefined },
     log: {

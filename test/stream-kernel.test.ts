@@ -54,6 +54,7 @@ beforeAll(async () => {
   mkdirSync(pluginsDir, { recursive: true });
   stagePlugin(pluginsDir, "valet-auth", AUTH_REPO);
   stagePlugin(pluginsDir, "valet-ui", UI_REPO, ["@novnc/novnc", "docx-preview", "pdfjs-dist"]);
+  cpSync(join(UI_REPO, "themes"), join(pluginsDir, "valet-ui", "themes"), { recursive: true });
 
   rfb = createServer((socket) => socket.write("RFB 003.008\n"));
   await new Promise<void>((resolve) => rfb.listen(0, "127.0.0.1", resolve));
@@ -123,4 +124,8 @@ test("a UI login cookie authorizes the stream probe", async () => {
   });
   expect(probe.status).toBe(200);
   expect(await probe.json()).toEqual({ ok: true, version: "003.008" });
+  const theme = join(home, "data", "valet-ui", "themes", "fluid", "theme.css");
+  expect(readFileSync(theme, "utf8")).toBe(
+    readFileSync(join(UI_REPO, "themes", "fluid", "theme.css"), "utf8"),
+  );
 });

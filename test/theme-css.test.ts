@@ -7,13 +7,21 @@ import {
   exportTheme,
   importTheme,
   saveCustom,
-  THEME_CSS_KEY,
-  THEMES,
+  syncCustom,
+  CUSTOM_KEY,
+  CUSTOM_STYLE_ID,
+  type Theme,
+  THEME_CATALOG_ID,
+  THEME_KEY,
+  THEME_STYLE_ID,
   themeBootScript,
 } from "../src/app/themes";
 import { EFFECTS, pulseThemeEffect } from "../src/app/theme-effects";
+import { loadThemes } from "../src/theme-library";
 
-const colors = (THEMES[0] as (typeof THEMES)[number]).colors;
+const themes = await loadThemes();
+
+const colors = (themes[0] as Theme).colors;
 const good = { id: "my-css", name: "Styled", scheme: "dark", colors, css: ".sidebar { opacity: .9; }" };
 
 interface FakeStyle {
@@ -21,9 +29,10 @@ interface FakeStyle {
   textContent: string;
 }
 
-function fakePage(search = "", stored: Record<string, string> = {}, reducedMotion = false) {
+function fakePage(search = "", stored: Record<string, string> = {}, reducedMotion = false, catalog = themes) {
   const store = new Map(Object.entries(stored));
-  const styles: FakeStyle[] = [];
+  const styles: FakeStyle[] = [CUSTOM_STYLE_ID, THEME_STYLE_ID].map((id) => ({ id, textContent: "" }));
+  const nodes = [{ id: THEME_CATALOG_ID, textContent: JSON.stringify(catalog) }, ...styles];
   const g = globalThis as Record<string, unknown>;
   g.localStorage = {
     getItem: (k: string) => store.get(k) ?? null,
@@ -33,9 +42,7 @@ function fakePage(search = "", stored: Record<string, string> = {}, reducedMotio
   g.matchMedia = () => ({ matches: reducedMotion });
   g.document = {
     documentElement: { dataset: {} as Record<string, string> },
-    head: { append: (s: FakeStyle) => styles.push(s), appendChild: (s: FakeStyle) => styles.push(s) },
-    createElement: () => ({ id: "", textContent: "" }),
-    getElementById: (id: string) => styles.find((s) => s.id === id) ?? null,
+    getElementById: (id: string) => nodes.find((s) => s.id === id) ?? null,
   };
   return {
     store,
@@ -53,6 +60,16 @@ afterEach(() => {
 });
 
 describe("theme css", () => {
+  test("an installed theme with the same id preserves the browser theme under a new id", () => {
+    const collision = { ...good, id: "mono" };
+    const page = fakePage("", { [CUSTOM_KEY]: JSON.stringify([collision]) });
+    expect(cleanTheme(collision)).toBeNull();
+    syncCustom();
+    expect(JSON.parse(page.store.get(CUSTOM_KEY) ?? "[]")).toEqual([
+      expect.objectContaining({ id: "my-styled", css: good.css, custom: true }),
+    ]);
+  });
+
   test("a custom theme keeps its stylesheet, and a blank one is dropped", () => {
     expect(cleanTheme(good)?.css).toBe(".sidebar { opacity: .9; }");
     expect(cleanTheme({ ...good, css: "  \n" })?.css).toBeUndefined();
@@ -64,13 +81,13 @@ describe("theme css", () => {
   });
 
   test("export and import carry the stylesheet", () => {
-    const t = cleanTheme(good) as (typeof THEMES)[number];
+    const t = cleanTheme(good) as Theme;
     expect(JSON.parse(exportTheme(t)).css).toBe(good.css);
     expect(importTheme(exportTheme(t))?.css).toBe(good.css);
   });
 
   test("built-in stylesheets stay under the limit and have balanced braces", () => {
-    const styled = THEMES.filter((t) => t.css !== undefined);
+    const styled = themes.filter((t) => t.css !== undefined);
     expect(styled.map((t) => t.id)).toEqual([
       "absolutely",
       "aurora",
@@ -99,21 +116,19 @@ describe("theme css", () => {
     }
   });
 
-  test("applying a theme swaps in its stylesheet and stores it for the next load", () => {
+  test("applying a theme swaps in its stylesheet", () => {
     const page = fakePage();
-    saveCustom([cleanTheme(good) as (typeof THEMES)[number]]);
+    saveCustom([cleanTheme(good) as Theme]);
     applyTheme("my-css");
     expect(page.html.dataset.theme).toBe("my-css");
     expect(page.styles.find((s) => s.id === "theme-css")?.textContent).toBe(good.css);
-    expect(page.store.get(THEME_CSS_KEY)).toBe(good.css);
     applyTheme("mono");
     expect(page.styles.find((s) => s.id === "theme-css")?.textContent).toBe("");
-    expect(page.store.get(THEME_CSS_KEY)).toBe("");
   });
 
   test("saving the active custom theme repaints its stylesheet", () => {
     const page = fakePage();
-    const t = cleanTheme(good) as (typeof THEMES)[number];
+    const t = cleanTheme(good) as Theme;
     saveCustom([t]);
     applyTheme("my-css");
     t.css = "body { margin: 1px; }";
@@ -121,29 +136,39 @@ describe("theme css", () => {
     expect(page.styles.find((s) => s.id === "theme-css")?.textContent).toBe("body { margin: 1px; }");
   });
 
-  test("?safe keeps the stylesheet off the page but remembers it", () => {
+  test("?safe keeps the stylesheet off the page", () => {
     const page = fakePage("?safe");
-    saveCustom([cleanTheme(good) as (typeof THEMES)[number]]);
+    saveCustom([cleanTheme(good) as Theme]);
     applyTheme("my-css");
     expect(page.styles.find((s) => s.id === "theme-css")?.textContent).toBe("");
-    expect(page.store.get(THEME_CSS_KEY)).toBe(good.css);
   });
 
-  test("the head script injects the stored stylesheet unless the page is in safe mode", () => {
-    const stored = { [THEME_CSS_KEY]: "body { color: red; }", "valet-ui.theme": "aurora" };
-    const normal = fakePage("", stored);
-    new Function(themeBootScript)();
-    expect(normal.styles.map((s) => [s.id, s.textContent])).toEqual([["theme-css", "body { color: red; }"]]);
-    expect(normal.html.dataset.theme).toBe("aurora");
-    for (const search of ["?safe", "?x=1&safe=1"]) {
-      const safe = fakePage(search, stored);
+  test("the head script uses the current disk stylesheet and respects safe mode", () => {
+    const aurora = themes.find((t) => t.id === "aurora");
+    const stored = { "valet-ui.theme-css": "body { color: red; }", [THEME_KEY]: "aurora" };
+    for (const search of ["", "?safety", "?safe", "?x=1&safe=1"]) {
+      const page = fakePage(search, stored);
       new Function(themeBootScript)();
-      expect(safe.styles).toEqual([]);
-      expect(safe.html.dataset.theme).toBe("aurora");
+      const safe = new URLSearchParams(search).has("safe");
+      expect(page.styles.find((s) => s.id === THEME_STYLE_ID)?.textContent).toBe(safe ? "" : aurora?.css);
+      expect(page.html.dataset.theme).toBe("aurora");
     }
-    const notSafe = fakePage("?safety", stored);
+  });
+
+  test("the head script keeps browser themes and falls back when an installed theme disappears", () => {
+    const stored = {
+      [CUSTOM_KEY]: JSON.stringify([good]),
+      [THEME_KEY]: good.id,
+    };
+    const existing = fakePage("", stored);
     new Function(themeBootScript)();
-    expect(notSafe.styles).toHaveLength(1);
+    expect(existing.html.dataset.theme).toBe(good.id);
+    expect(existing.styles.find((s) => s.id === THEME_STYLE_ID)?.textContent).toBe(good.css);
+
+    const removed = fakePage("", { ...stored, [THEME_KEY]: "missing" });
+    new Function(themeBootScript)();
+    expect(removed.html.dataset.theme).toBe("mono");
+    expect(removed.styles.find((s) => s.id === THEME_STYLE_ID)?.textContent).toBe("");
   });
 });
 
@@ -171,18 +196,18 @@ describe("theme effects", () => {
     expect(cleanTheme(styled)?.effect).toBe("test");
     for (const effect of ["nope", "constructor", "__proto__", 1])
       expect(cleanTheme({ ...good, effect })).toBeNull();
-    expect(THEMES.find((t) => t.id === "fluid")?.effect).toBe("fluid");
+    expect(themes.find((t) => t.id === "fluid")?.effect).toBe("fluid");
   });
 
   test("export, import and copies keep the effect", () => {
-    const t = cleanTheme(styled) as (typeof THEMES)[number];
+    const t = cleanTheme(styled) as Theme;
     expect(importTheme(exportTheme(t))?.effect).toBe("test");
     expect(copyTheme(t, "Copy").effect).toBe("test");
   });
 
   test("an effect starts with its theme and stops when another is applied", () => {
     fakePage();
-    saveCustom([cleanTheme(styled) as (typeof THEMES)[number]]);
+    saveCustom([cleanTheme(styled) as Theme]);
     applyTheme("my-fx");
     applyTheme("my-fx");
     expect(log).toEqual(["start"]);
@@ -198,7 +223,7 @@ describe("theme effects", () => {
       ["", true],
     ] as const) {
       fakePage(search, {}, reduced);
-      saveCustom([cleanTheme(styled) as (typeof THEMES)[number]]);
+      saveCustom([cleanTheme(styled) as Theme]);
       applyTheme("my-fx");
       pulseThemeEffect();
       applyTheme("mono");

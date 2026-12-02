@@ -51,7 +51,7 @@ describe("logo pair", () => {
   });
 
   test("the page carries the pair css and a 9.5px faint 'on' line", () => {
-    const html = indexHtml();
+    const html = indexHtml([]);
     expect(html).toContain(logoPairCss());
     expect(html).toContain("font-size: 9.5px; font-weight: 400; color: var(--faint); }");
   });

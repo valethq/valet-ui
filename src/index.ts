@@ -12,7 +12,13 @@ export default definePlugin<UiConfig>({
     registerFiles(ctx);
     registerStreamAuth(ctx);
     const start = (config: UiConfig) =>
-      startUiServer({ ...config, authorizeStream: (req) => authorizeStreamRequest(ctx, req) });
+      startUiServer({
+        ...config,
+        // spec-gap: UI theme packs use the plugin data path in addition to config (11.5).
+        dataDir: ctx.paths.data,
+        warn: (message, data) => ctx.log.warn(message, data),
+        authorizeStream: (req) => authorizeStreamRequest(ctx, req),
+      });
     let server: UiServer = await start(ctx.config);
     ctx.log.info("valet-ui listening", { url: server.url });
     ctx.onDispose(() => server.stop());

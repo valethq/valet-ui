@@ -1,0 +1,134 @@
+@property --l1 {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 110%;
+}
+@property --l2 {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 110%;
+}
+@property --l3 {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 110%;
+}
+@property --l4 {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 110%;
+}
+@property --l5 {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 110%;
+}
+@keyframes lava-0 {
+  from {
+    --l1: 110%;
+  }
+  to {
+    --l1: -12%;
+  }
+}
+@keyframes lava-1 {
+  from {
+    --l2: 103%;
+  }
+  to {
+    --l2: -3%;
+  }
+}
+@keyframes lava-2 {
+  from {
+    --l3: 96%;
+  }
+  to {
+    --l3: 6%;
+  }
+}
+@keyframes lava-3 {
+  from {
+    --l4: 89%;
+  }
+  to {
+    --l4: 15%;
+  }
+}
+@keyframes lava-4 {
+  from {
+    --l5: 82%;
+  }
+  to {
+    --l5: 24%;
+  }
+}
+body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 50vw;
+  height: 50vh;
+  z-index: -1;
+  pointer-events: none;
+  transform: scale(2);
+  transform-origin: 0 0;
+  background:
+    radial-gradient(circle 4.5vmax at 22% var(--l1), #fff 96%, transparent),
+    radial-gradient(circle 3vmax at 62% var(--l2), #fff 96%, transparent),
+    radial-gradient(circle 5.5vmax at 80% var(--l3), #fff 96%, transparent),
+    radial-gradient(circle 3.5vmax at 40% var(--l4), #fff 96%, transparent),
+    radial-gradient(circle 2.5vmax at 10% var(--l5), #fff 96%, transparent),
+    radial-gradient(24vmax 3.5vmax at 50% 103%, #fff 96%, transparent),
+    radial-gradient(16vmax 2vmax at 50% -2%, #fff 96%, transparent), #000;
+  filter: blur(14px) contrast(28);
+  mix-blend-mode: screen;
+  opacity: 0.62;
+  animation:
+    lava-0 19s ease-in-out -3.8000000000000003s infinite alternate,
+    lava-1 27s ease-in-out -9.99s infinite alternate,
+    lava-2 23s ease-in-out -12.420000000000002s infinite alternate,
+    lava-3 31s ease-in-out -22.009999999999998s infinite alternate,
+    lava-4 37s ease-in-out -32.56s infinite alternate;
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(165deg, #c2185b, #d84315 55%, #e8901c);
+  mix-blend-mode: multiply;
+}
+.chat-header {
+  background: linear-gradient(color-mix(in srgb, var(--bg) 70%, transparent) 30%, transparent);
+}
+.composer-wrap::before {
+  display: none;
+}
+.sidebar,
+.composer,
+.modal,
+.menu {
+  background: rgba(29, 11, 43, 0.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  border-color: rgba(255, 200, 170, 0.14);
+}
+.msg .bubble,
+.chat-header .session-title {
+  text-shadow: 0 1px 10px rgba(29, 11, 43, 0.7);
+}
+.msg.user .bubble {
+  background: rgba(29, 11, 43, 0.55);
+  border: 1px solid rgba(255, 200, 170, 0.16);
+}
+.msg .bubble pre,
+.md-table {
+  background: rgba(20, 6, 30, 0.6);
+}
+.composer .send:not(:disabled) {
+  background: linear-gradient(135deg, #ffb347, #ff5e62);
+  color: #1d0b2b;
+}

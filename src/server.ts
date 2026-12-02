@@ -1,8 +1,6 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { BUNDLED_FONTS } from "./app/bundled-fonts";
-import { ANTHROPIC_FONT_SOURCE } from "./app/theme-css/absolutely";
-import { AERO_WALLPAPER } from "./app/theme-css/frutiger-aero";
 import { type Asset, asset, serveAsset } from "./compress";
 import { PDF_ASSET_ROOT } from "./file-types";
 import { type ChunkConfig, chunkConfig } from "./paging";
@@ -11,6 +9,7 @@ import { isPagePath, pageResponse } from "./pages";
 import { pdfAssets } from "./pdf-assets";
 import { isProxied, openUpstream, proxyRequest, sameOrigin, type WsData, wsHandlers } from "./proxy";
 import { probeVnc, type VncWsData, vncWsData, vncWsHandlers } from "./stream";
+import { loadThemes } from "./theme-library";
 import { vncFromPath, vncFromQuery } from "./vnc";
 
 export interface UiConfig extends Partial<ChunkConfig> {
@@ -30,9 +29,16 @@ export type StreamAuthorizer = (req: Request) => boolean | Promise<boolean>;
 export interface UiServerOptions extends UiConfig {
   /** SPA entrypoint; defaults to src/app/main.ts next to this file. */
   entrypoint?: string;
+  /** Plugin data directory. Without one the shipped catalog is read directly. */
+  dataDir?: string;
+  warn?: Parameters<typeof loadThemes>[1];
   /** Live streams fail closed when this is absent or denies the request. */
   authorizeStream?: StreamAuthorizer;
 }
+
+const ANTHROPIC_FONT_SOURCE =
+  "https://raw.githubusercontent.com/matthieuhuguet/anthropic-fonts/4fdbcccccc3643e79ed16a54c4a25a8ef2d3db50/woff2-original/";
+const AERO_WALLPAPER = "https://frutigeraeroarchive.org/images/introduction/asadal.jpg";
 
 const DEFAULT_HOST = "127.0.0.1";
 const DEFAULT_PORT = 7418;
@@ -84,6 +90,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
   const chunk = chunkConfig(opts);
   const entrypoint = opts.entrypoint ?? join(import.meta.dir, "app", "main.ts");
 
+  const themes = await loadThemes(opts.dataDir, opts.warn);
   const build = await Bun.build({
     entrypoints: [entrypoint],
     target: "browser",
@@ -116,7 +123,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     .filter(({ kind }) => kind === "import-statement")
     .map(({ path }) => path.replace(/^\./, ""))
     .filter((path) => scripts.has(path));
-  const htmlAsset = asset("text/html; charset=utf-8", indexHtml(preload));
+  const htmlAsset = asset("text/html; charset=utf-8", indexHtml(themes, preload));
   const headers = { "content-security-policy": csp() };
   const servePdfAsset = pdfAssets();
 

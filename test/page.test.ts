@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { indexHtml } from "../src/page";
+import { loadThemes } from "../src/theme-library";
 
-const html = indexHtml();
+const html = indexHtml(await loadThemes());
 
 describe("page css", () => {
   test("sidebar titles are one line, with the status dot beside the time and unread shown as weight", () => {
