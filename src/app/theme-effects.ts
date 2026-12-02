@@ -1,13 +1,31 @@
-import { startFluid } from "./fluid/sim";
-
 export interface ThemeEffect {
   stop(): void;
   pulse?(): void;
 }
 
+function loadFluid(): ThemeEffect {
+  let stopped = false;
+  let effect: ThemeEffect | null = null;
+  void import("./fluid/sim")
+    .then(({ startFluid }) => {
+      if (!stopped) effect = startFluid();
+    })
+    .catch(() => {});
+  return {
+    stop() {
+      stopped = true;
+      effect?.stop();
+      effect = null;
+    },
+    pulse() {
+      effect?.pulse?.();
+    },
+  };
+}
+
 /** Background effects a theme can name. Each is code shipped in the app; a theme only picks one by key. */
 export const EFFECTS: Record<string, { label: string; start: () => ThemeEffect | null }> = {
-  fluid: { label: "Fluid simulation", start: startFluid },
+  fluid: { label: "Fluid simulation", start: loadFluid },
 };
 
 export const isEffect = (name: unknown): name is string =>

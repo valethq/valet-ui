@@ -34,7 +34,7 @@ describe("ui server", () => {
     const preloads = [...html.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((match) => match[1]);
     expect(preloads.length).toBeGreaterThan(0);
 
-    for (const feature of ["docx-preview", "rfb", "settings"]) {
+    for (const feature of ["docx-preview", "rfb", "settings", "sim"]) {
       const path = app.match(new RegExp(`/assets/${feature}-[a-z0-9]+\\.js`))?.[0];
       expect(path).toBeDefined();
       expect(preloads).not.toContain(path);

@@ -23,6 +23,7 @@ const config = {
   SUNRAYS_WEIGHT: 1,
 };
 const STREAM_SPLASH_INTERVAL_MS = 180;
+const MAX_DRAWING_PIXELS = 1920 * 1080;
 
 interface Color {
   r: number;
@@ -197,8 +198,12 @@ export function startFluid(): ThemeEffect | null {
   };
 
   const resize = (): boolean => {
-    const w = Math.max(1, canvas.clientWidth);
-    const h = Math.max(1, canvas.clientHeight);
+    const width = Math.max(1, canvas.clientWidth);
+    const height = Math.max(1, canvas.clientHeight);
+    // The CSS canvas still fills the viewport. Only its backing buffer gets smaller.
+    const ratio = Math.min(1, Math.sqrt(MAX_DRAWING_PIXELS / (width * height)));
+    const w = Math.max(1, Math.floor(width * ratio));
+    const h = Math.max(1, Math.floor(height * ratio));
     if (canvas.width === w && canvas.height === h) return false;
     canvas.width = w;
     canvas.height = h;
