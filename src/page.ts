@@ -1701,10 +1701,15 @@ button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accen
 .fv-seg .fv-seg-btn.on { background: var(--tint-strong); color: var(--text); }
 .fv-body { position: relative; flex: 1; min-height: 0; overflow: auto; background: var(--code); }
 .fv-code { display: table; min-width: 100%; padding: 22px 0; font-family: var(--mono); font-size: 12px; line-height: 1.7; }
+.fv-lines { display: table-row-group; }
 .fv-l { display: table-row; }
 .fv-l::before { content: attr(data-n) / ""; display: table-cell; width: 1%; padding: 0 16px 0 18px; text-align: right; color: color-mix(in srgb, var(--faint) 60%, transparent); user-select: none; white-space: nowrap; }
 .fv-t { display: table-cell; padding-right: 18px; white-space: pre; tab-size: 4; }
-.file-viewer.wrap .fv-t { white-space: pre-wrap; overflow-wrap: anywhere; }
+.file-viewer.wrap .fv-code { display: block; }
+.file-viewer.wrap .fv-lines { display: block; content-visibility: auto; contain-intrinsic-block-size: auto calc(var(--fv-rows) * 1lh); }
+.file-viewer.wrap .fv-l { display: flex; }
+.file-viewer.wrap .fv-l::before { display: block; flex: none; box-sizing: content-box; width: var(--fv-digits); }
+.file-viewer.wrap .fv-t { display: block; flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .fv-l.hl { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .fv-l.hl::before { color: var(--muted); box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 60%, transparent); }
 .tk-c { color: var(--faint); font-style: italic; }

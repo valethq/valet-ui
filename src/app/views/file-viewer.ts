@@ -114,18 +114,27 @@ function store(key: string, value: string): void {
   }
 }
 
-/** The file as numbered, coloured lines. */
+const SOURCE_GROUP_LINES = 80;
+
+/** Group source rows so wrapped previews can defer layout of offscreen lines. */
 function sourceView(file: ViewerFile): HTMLElement {
   const code = el("div", { class: "fv-code" });
   const lines = highlightLines(file.text ?? "", langFor(file.rel));
-  lines.forEach((tokens, i) => {
-    const text = el("span", { class: "fv-t" });
-    for (const tok of tokens) {
-      if (tok.kind === "") text.append(tok.text);
-      else text.append(el("span", { class: `tk-${tok.kind}`, text: tok.text }));
-    }
-    code.append(el("div", { class: "fv-l", "data-n": String(i + 1) }, text));
-  });
+  code.style.setProperty("--fv-digits", `${String(lines.length).length}ch`);
+  for (let start = 0; start < lines.length; start += SOURCE_GROUP_LINES) {
+    const rows = lines.slice(start, start + SOURCE_GROUP_LINES);
+    const group = el("div", { class: "fv-lines" });
+    group.style.setProperty("--fv-rows", String(rows.length));
+    rows.forEach((tokens, i) => {
+      const text = el("span", { class: "fv-t" });
+      for (const tok of tokens) {
+        if (tok.kind === "") text.append(tok.text);
+        else text.append(el("span", { class: `tk-${tok.kind}`, text: tok.text }));
+      }
+      group.append(el("div", { class: "fv-l", "data-n": String(start + i + 1) }, text));
+    });
+    code.append(group);
+  }
   return code;
 }
 
@@ -468,13 +477,21 @@ export function createFileViewer(app: HTMLElement, setOpen: (open: boolean) => v
     for (const hl of view.querySelectorAll(".fv-l.hl")) hl.classList.remove("hl");
     const { line, end } = tab.target;
     if (line === undefined) return;
-    const rows = view.children;
-    for (let n = line; n <= (end ?? line) && n <= rows.length; n++) rows[n - 1]?.classList.add("hl");
-    const first = rows[line - 1] as HTMLElement | undefined;
-    if (first !== undefined)
-      requestAnimationFrame(() => {
-        if (tab.body === view) body.scrollTop = Math.max(0, first.offsetTop - body.clientHeight / 3);
-      });
+    const rowAt = (index: number): Element | undefined =>
+      view.children[Math.floor(index / SOURCE_GROUP_LINES)]?.children[index % SOURCE_GROUP_LINES];
+    const first = rowAt(line - 1);
+    if (first === undefined) return;
+    for (let n = line; n <= (end ?? line); n++) {
+      const row = rowAt(n - 1);
+      if (row === undefined) break;
+      row.classList.add("hl");
+    }
+    requestAnimationFrame(() => {
+      if (tab.body !== view) return;
+      const viewport = body.getBoundingClientRect();
+      const target = first.getBoundingClientRect();
+      body.scrollTop += target.top - viewport.top - body.clientHeight / 3;
+    });
   }
 
   function show(tab: Tab, fresh = false): void {
