@@ -9,7 +9,7 @@ import { isPagePath, pageResponse } from "./pages";
 import { pdfAssets } from "./pdf-assets";
 import { isProxied, openUpstream, proxyRequest, sameOrigin, type WsData, wsHandlers } from "./proxy";
 import { probeVnc, type VncWsData, vncWsData, vncWsHandlers } from "./stream";
-import { loadThemes } from "./theme-library";
+import { loadThemes, type ThemeLibrary } from "./theme-library";
 import { vncFromPath, vncFromQuery } from "./vnc";
 
 export interface UiConfig extends Partial<ChunkConfig> {
@@ -31,7 +31,7 @@ export interface UiServerOptions extends UiConfig {
   entrypoint?: string;
   /** Plugin data directory. Without one the shipped catalog is read directly. */
   dataDir?: string;
-  warn?: Parameters<typeof loadThemes>[1];
+  themes?: ThemeLibrary;
   /** Live streams fail closed when this is absent or denies the request. */
   authorizeStream?: StreamAuthorizer;
 }
@@ -90,7 +90,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
   const chunk = chunkConfig(opts);
   const entrypoint = opts.entrypoint ?? join(import.meta.dir, "app", "main.ts");
 
-  const themes = await loadThemes(opts.dataDir, opts.warn);
+  let themes = opts.themes?.themes ?? (await loadThemes(opts.dataDir));
   const build = await Bun.build({
     entrypoints: [entrypoint],
     target: "browser",
@@ -123,7 +123,7 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
     .filter(({ kind }) => kind === "import-statement")
     .map(({ path }) => path.replace(/^\./, ""))
     .filter((path) => scripts.has(path));
-  const htmlAsset = asset("text/html; charset=utf-8", indexHtml(themes, preload));
+  let htmlAsset = asset("text/html; charset=utf-8", indexHtml(themes, preload));
   const headers = { "content-security-policy": csp() };
   const servePdfAsset = pdfAssets();
 
@@ -166,7 +166,13 @@ export async function startUiServer(opts: UiServerOptions = {}): Promise<UiServe
         if (!sameOrigin(req)) return Response.json({ error: "origin not allowed" }, { status: 403 });
         return pageResponse(req, coreUrl, chunk);
       }
-      if (path === "/") return serveAsset(req, htmlAsset, headers);
+      if (path === "/") {
+        if (opts.themes !== undefined && opts.themes.themes !== themes) {
+          themes = opts.themes.themes;
+          htmlAsset = asset("text/html; charset=utf-8", indexHtml(themes, preload));
+        }
+        return serveAsset(req, htmlAsset, headers);
+      }
       const script = scripts.get(path);
       if (script !== undefined) {
         return serveAsset(

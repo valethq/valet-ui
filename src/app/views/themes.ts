@@ -1,8 +1,8 @@
+import { ApiError, createTheme, deleteTheme, listThemes, updateTheme } from "../api";
 import { el, setShown } from "../dom";
 import { icon } from "../icons";
 import { EFFECTS } from "../theme-effects";
 import {
-  allThemes,
   applyTheme,
   COLOR_RE,
   CSS_MAX,
@@ -16,8 +16,11 @@ import {
   DEFAULT_FONTS,
   deriveColors,
   exportTheme,
+  freshId,
   importTheme,
+  installedThemes,
   MONO_FONTS,
+  replaceInstalledThemes,
   SANS_FONTS,
   saveCustom,
 } from "../themes";
@@ -183,47 +186,19 @@ function fontField(
   );
 }
 
-const PERSIST_MS = 250;
-/** The pane with an edit not yet saved, so closing the tab inside the delay does not lose it. */
-let unsaved: (() => void) | undefined;
-let flushOnExit = false;
-
 interface PaneHooks {
-  /** The theme changed in a way the library tile should show. */
-  changed(): void;
-  customize(): void;
-  remove(): void;
+  save(): Promise<void>;
+  remove?(): Promise<void>;
 }
 
-/** The right-hand side: a clickable preview, the colour swatches and fonts.
- * Installed themes are shown read-only. */
-function pane(t: Theme, hooks: PaneHooks): HTMLElement {
-  const editable = t.custom === true;
-  // The preview repaints on every input; the stylesheet and storage are rewritten once the edit settles
-  // (the picker's release, a pause in typing), not on each frame of a colour drag.
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let dirty = false;
-  const flush = (): void => {
-    clearTimeout(timer);
-    if (!dirty) return;
-    dirty = false;
-    if (unsaved === flush) unsaved = undefined;
-    saveCustom(customThemes());
-    hooks.changed();
-  };
-  const persist = (): void => {
-    dirty = true;
-    unsaved = flush;
-    if (!flushOnExit) {
-      flushOnExit = true;
-      window.addEventListener("pagehide", () => unsaved?.());
-    }
-    clearTimeout(timer);
-    timer = setTimeout(flush, PERSIST_MS);
-  };
-
+function pane(t: Theme, original: string, hooks: PaneHooks): HTMLElement {
   const view = preview();
-  view.classList.toggle("editable", editable);
+  view.classList.add("editable");
+  const persist = (): void => {
+    save.disabled = exportTheme(t) === original || node.querySelector('[aria-invalid="true"]') !== null;
+    status.textContent = save.disabled ? "" : "Unsaved changes";
+    status.className = "form-status";
+  };
   const swatches = new Map<Key, HTMLElement>();
   let picked: Key = "accent";
 
@@ -242,8 +217,6 @@ function pane(t: Theme, hooks: PaneHooks): HTMLElement {
     "aria-label": "Color value",
     spellcheck: "false",
   });
-  hex.readOnly = !editable;
-  picker.disabled = !editable;
   const inspector = el(
     "div",
     { class: "color-inspector" },
@@ -270,7 +243,7 @@ function pane(t: Theme, hooks: PaneHooks): HTMLElement {
     for (const n of view.querySelectorAll<HTMLElement>("[data-key]"))
       n.classList.toggle("picked", n.dataset.key === k);
     refresh();
-    if (open && editable) {
+    if (open) {
       try {
         picker.showPicker();
       } catch {
@@ -288,17 +261,21 @@ function pane(t: Theme, hooks: PaneHooks): HTMLElement {
     hex.removeAttribute("aria-invalid");
     set(picker.value);
   });
-  picker.addEventListener("change", flush);
   hex.addEventListener("input", () => {
     const v = hex.value.trim();
     if (!COLOR_RE.test(v)) {
       hex.setAttribute("aria-invalid", "true");
+      persist();
       return;
     }
     hex.removeAttribute("aria-invalid");
     set(v);
   });
-  hex.addEventListener("blur", refresh);
+  hex.addEventListener("blur", () => {
+    hex.removeAttribute("aria-invalid");
+    refresh();
+    persist();
+  });
 
   view.addEventListener("click", (ev) => {
     const n = (ev.target as Element).closest<HTMLElement>("[data-key]");
@@ -330,111 +307,92 @@ function pane(t: Theme, hooks: PaneHooks): HTMLElement {
       ),
     );
 
-  const extras: HTMLElement[] = [];
-  if (editable) {
-    const derive = el("button", {
-      class: "chip",
-      type: "button",
-      title: "Generate remaining colors from these three",
-    });
-    derive.append(icon("sparkles"), "Auto-fill colors");
-    derive.addEventListener("click", () => {
-      const d = deriveColors(t.colors, t.scheme);
-      for (const [, keys] of GROUPS) for (const k of keys) t.colors[k] = d[k];
-      t.colors.shadow = d.shadow;
-      refresh();
-      persist();
-    });
-    extras.push(el("div", { class: "derive" }, derive));
-  }
+  const derive = el("button", {
+    class: "chip",
+    type: "button",
+    title: "Generate remaining colors from these three",
+  });
+  derive.append(icon("sparkles"), "Auto-fill colors");
+  derive.addEventListener("click", () => {
+    const d = deriveColors(t.colors, t.scheme);
+    for (const [, keys] of GROUPS) for (const k of keys) t.colors[k] = d[k];
+    t.colors.shadow = d.shadow;
+    refresh();
+    persist();
+  });
 
   const head = el("div", { class: "pane-head" });
-  if (editable) {
-    const title = el("input", {
-      type: "text",
-      class: "pane-name",
-      "aria-label": "Theme name",
-      maxlength: "40",
-    });
-    title.value = t.name;
-    title.addEventListener("input", () => {
-      t.name = title.value.trim() || "Untitled";
+  const title = el("input", {
+    type: "text",
+    class: "pane-name",
+    "aria-label": "Theme name",
+    maxlength: "40",
+  });
+  title.value = t.name;
+  title.addEventListener("input", () => {
+    t.name = title.value.trim() || "Untitled";
+    persist();
+  });
+  const seg = el("div", { class: "segmented", role: "radiogroup", "aria-label": "Light or dark" });
+  const opts = (["dark", "light"] as const).map((s) => {
+    const b = el("button", { type: "button", role: "radio", text: s === "dark" ? "Dark" : "Light" });
+    b.addEventListener("click", () => {
+      t.scheme = s;
+      t.colors.shadow = deriveColors(t.colors, s).shadow;
+      for (const [o, os] of opts) o.setAttribute("aria-checked", String(os === t.scheme));
       persist();
     });
-    const seg = el("div", { class: "segmented", role: "radiogroup", "aria-label": "Light or dark" });
-    const opts = (["dark", "light"] as const).map((s) => {
-      const b = el("button", { type: "button", role: "radio", text: s === "dark" ? "Dark" : "Light" });
-      b.addEventListener("click", () => {
-        t.scheme = s;
-        t.colors.shadow = deriveColors(t.colors, s).shadow;
-        for (const [o, os] of opts) o.setAttribute("aria-checked", String(os === t.scheme));
-        persist();
-      });
-      return [b, s] as const;
-    });
-    for (const [o, os] of opts) {
-      o.setAttribute("aria-checked", String(os === t.scheme));
-      seg.append(o);
-    }
-    head.append(title, seg);
-  } else {
-    const customize = el("button", { class: "primary", type: "button" });
-    customize.append(icon("pencil"), "Customize");
-    customize.addEventListener("click", hooks.customize);
-    head.append(
-      el(
-        "div",
-        { class: "pane-title" },
-        el("h3", { text: t.name }),
-        el("span", {
-          class: "pane-sub",
-          text: [
-            "Installed",
-            t.scheme === "dark" ? "Dark" : "Light",
-            ...(t.css ? ["Custom CSS"] : []),
-            ...(t.effect ? [EFFECTS[t.effect]?.label ?? t.effect] : []),
-          ].join(" · "),
-        }),
-      ),
-      customize,
-    );
+    return [b, s] as const;
+  });
+  for (const [o, os] of opts) {
+    o.setAttribute("aria-checked", String(os === t.scheme));
+    seg.append(o);
   }
+  head.append(title, seg);
 
   const fonts = (): NonNullable<Theme["fonts"]> => {
     t.fonts ??= { ...DEFAULT_FONTS };
     return t.fonts;
   };
   const current = t.fonts ?? DEFAULT_FONTS;
-  const fontGroup = editable
-    ? [
-        el(
-          "div",
-          { class: "swatch-group" },
-          el("span", { class: "group-label", text: "Fonts" }),
-          el(
-            "div",
-            { class: "font-fields" },
-            fontField("Interface", SANS_FONTS, current.sans, DEFAULT_FONTS.sans, (s) => {
-              fonts().sans = s;
-              paintVars(view, t);
-              persist();
-            }),
-            fontField("Code", MONO_FONTS, current.mono, DEFAULT_FONTS.mono, (s) => {
-              fonts().mono = s;
-              paintVars(view, t);
-              persist();
-            }),
-          ),
-          el("p", {
-            class: "field-desc",
-            text: "Fonts that ship with valet look the same everywhere. Others must be installed on this device.",
-          }),
-        ),
-      ]
-    : [];
+  const fontGroup = el(
+    "div",
+    { class: "swatch-group" },
+    el("span", { class: "group-label", text: "Fonts" }),
+    el(
+      "div",
+      { class: "font-fields" },
+      fontField("Interface", SANS_FONTS, current.sans, DEFAULT_FONTS.sans, (s) => {
+        fonts().sans = s;
+        paintVars(view, t);
+        persist();
+      }),
+      fontField(
+        "Headings",
+        [{ name: "Use interface font", stack: "" }, ...SANS_FONTS],
+        current.heading ?? "",
+        DEFAULT_FONTS.sans,
+        (s) => {
+          if (s === "") delete fonts().heading;
+          else fonts().heading = s;
+          paintVars(view, t);
+          persist();
+        },
+      ),
+      fontField("Code", MONO_FONTS, current.mono, DEFAULT_FONTS.mono, (s) => {
+        fonts().mono = s;
+        paintVars(view, t);
+        persist();
+      }),
+    ),
+    el("p", {
+      class: "field-desc",
+      text: "Fonts that ship with valet look the same everywhere. Others must be installed on this device.",
+    }),
+  );
 
   const cssGroup: HTMLElement[] = [];
-  if (editable || t.css !== undefined) {
+  {
     const css = el("textarea", {
       class: "input mono theme-css",
       rows: "10",
@@ -444,7 +402,6 @@ function pane(t: Theme, hooks: PaneHooks): HTMLElement {
       maxlength: String(CSS_MAX),
     });
     css.value = t.css ?? "";
-    css.readOnly = !editable;
     css.addEventListener("input", () => {
       if (css.value.trim() === "") delete t.css;
       else t.css = css.value;
@@ -456,23 +413,18 @@ function pane(t: Theme, hooks: PaneHooks): HTMLElement {
         { class: "swatch-group" },
         el("span", { class: "group-label", text: "Custom CSS" }),
         css,
-        editable
-          ? el(
-              "p",
-              { class: "field-desc" },
-              "Applied to the whole app while this theme is active. If it breaks the page, add ",
-              el("code", { text: "?safe" }),
-              " to the address to load valet without theme CSS.",
-            )
-          : el("p", {
-              class: "field-desc",
-              text: "This theme's stylesheet. Customize to make a copy you can edit.",
-            }),
+        el(
+          "p",
+          { class: "field-desc" },
+          "Applied to the app while this theme is active. Add ",
+          el("code", { text: "?safe" }),
+          " to the address to load without theme CSS.",
+        ),
       ),
     );
   }
 
-  if (editable) {
+  {
     const keys = Object.keys(EFFECTS);
     const select = el("select", { "aria-label": "Background effect" }, el("option", { text: "None" }));
     for (const k of keys) select.append(el("option", { text: EFFECTS[k]?.label ?? k }));
@@ -497,7 +449,7 @@ function pane(t: Theme, hooks: PaneHooks): HTMLElement {
     );
   }
 
-  const status = el("span", { class: "form-status" });
+  const status = el("span", { class: "form-status", role: "status" });
   const exportBtn = el("button", { class: "chip", type: "button" });
   exportBtn.append(icon("copy"), "Copy JSON");
   exportBtn.addEventListener("click", () => {
@@ -510,131 +462,187 @@ function pane(t: Theme, hooks: PaneHooks): HTMLElement {
       },
     );
   });
+  const save = el("button", { class: "primary", type: "button", text: "Save" });
+  save.disabled = true;
+  const write = async (action: () => Promise<void>): Promise<void> => {
+    status.className = "form-status";
+    status.textContent = "Saving…";
+    try {
+      await action();
+    } catch (error) {
+      status.className = "form-status error";
+      status.textContent = error instanceof Error ? error.message : String(error);
+    }
+  };
+  save.addEventListener("click", () => void write(hooks.save));
   const actions = el("div", { class: "form-actions" }, status, exportBtn);
-  if (editable) {
+  const remove = hooks.remove;
+  if (remove !== undefined) {
     const del = el("button", { class: "chip danger", type: "button" });
     del.append(icon("trash"), "Delete");
     del.addEventListener("click", () => {
-      if (confirm(`Delete "${t.name}"?`)) hooks.remove();
+      if (confirm(`Delete "${t.name}"?`)) void write(remove);
     });
     actions.append(del);
   }
+  actions.append(save);
 
   const node = el(
     "div",
     { class: "theme-pane" },
     head,
     el("div", { class: "pane-stick" }, view, inspector),
-    el(
-      "p",
-      { class: "field-desc pane-hint" },
-      editable
-        ? "Click the preview or a swatch to edit its color."
-        : "Installed themes are read-only. Click Customize to make a copy.",
-    ),
-    group("Base", BASE, true, ...extras),
+    el("p", { class: "field-desc pane-hint" }, "Click the preview or a swatch to edit its color."),
+    group("Base", BASE, true, el("div", { class: "derive" }, derive)),
     ...GROUPS.map(([title, keys]) => group(title, keys)),
-    ...fontGroup,
+    fontGroup,
     ...cssGroup,
     actions,
   );
+  node.addEventListener("input", persist);
   pick(picked, false);
+  persist();
   return node;
 }
 
+let migration: Promise<void> | undefined;
+
+function migrateThemes(): Promise<void> {
+  migration ??= (async () => {
+    for (const theme of customThemes()) {
+      const selected = currentTheme() === theme.id;
+      let saved = theme;
+      let themes: Theme[];
+      try {
+        themes = await createTheme(saved);
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.status !== 409) throw error;
+        saved = { ...theme, id: freshId(theme.name) };
+        themes = await createTheme(saved);
+      }
+      saveCustom(customThemes().filter((t) => t.id !== theme.id));
+      replaceInstalledThemes(themes);
+      if (selected) applyTheme(saved.id);
+    }
+  })().finally(() => {
+    migration = undefined;
+  });
+  return migration;
+}
+
 export function themeSection(): HTMLElement {
-  const lists = el("div", { class: "theme-lists" });
+  const grid = el("div", { class: "theme-grid", role: "radiogroup", "aria-label": "Themes" });
   const paneSlot = el("div", { class: "theme-pane-slot" });
   const importBox = el("div", { class: "theme-import" });
-  importBox.style.display = "none";
+  const status = el("div", { class: "form-status", role: "status" });
+  const importStatus = el("span", { class: "form-status", role: "status" });
+  const drafts = new Map<string, { theme: Theme; previous: string }>();
+  let busy = false;
   let importOpen = false;
+  importBox.style.display = "none";
+
   const showImport = (on: boolean): void => {
     importOpen = on;
     setShown(importBox, on);
     toggleImport.setAttribute("aria-expanded", String(on));
   };
-  const importStatus = el("span", { class: "form-status" });
-  const tiles = new Map<string, HTMLButtonElement>();
 
-  const choose = (id: string): void => {
-    const swap = (): void => {
-      applyTheme(id);
+  function setBusy(value: boolean): void {
+    busy = value;
+    newBtn.disabled = value;
+    addImported.disabled = value;
+    grid.inert = value;
+    paneSlot.inert = value;
+  }
+
+  async function write(action: () => Promise<Theme[]>, message: string, select?: string): Promise<void> {
+    if (busy) return;
+    setBusy(true);
+    try {
+      replaceInstalledThemes(await action());
+      if (select !== undefined) applyTheme(select);
+      status.className = "form-status";
+      status.textContent = message;
+      const scroll = paneSlot.scrollTop;
       paint();
-    };
-    if ("startViewTransition" in document) document.startViewTransition(swap);
-    else swap();
-  };
-
-  const tile = (t: Theme): HTMLButtonElement => {
-    const b = el(
-      "button",
-      { class: "theme-tile", role: "radio", "data-theme": t.id, type: "button", title: t.name },
-      tileArt(t),
-      el("span", { class: "tile-name", text: t.name }),
-    );
-    b.addEventListener("click", () => choose(t.id));
-    tiles.set(t.id, b);
-    return b;
-  };
-
-  const grid = (title: string, list: Theme[]): HTMLElement =>
-    el(
-      "div",
-      { class: "theme-group" },
-      el("span", { class: "group-label", text: title }),
-      el("div", { class: "theme-grid", role: "radiogroup", "aria-label": title }, ...list.map(tile)),
-    );
-
-  const renderLists = (): void => {
-    tiles.clear();
-    const mine = customThemes();
-    lists.replaceChildren(
-      ...(mine.length > 0 ? [grid("Yours", mine)] : []),
-      grid(
-        "Installed",
-        allThemes().filter((t) => t.custom !== true),
-      ),
-    );
-  };
+      if (select === undefined) paneSlot.scrollTop = scroll;
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function paint(): void {
-    const id = currentTheme();
-    for (const [tid, b] of tiles) b.setAttribute("aria-checked", String(tid === id));
-    const t = allThemes().find((x) => x.id === id);
-    if (t === undefined) {
+    const themes = installedThemes();
+    const selected = themes.find((t) => t.id === currentTheme()) ?? themes[0];
+    grid.replaceChildren(
+      ...themes.map((theme) => {
+        const b = el(
+          "button",
+          {
+            class: "theme-tile",
+            role: "radio",
+            "aria-checked": String(theme.id === selected?.id),
+            "data-theme": theme.id,
+            type: "button",
+            title: theme.name,
+          },
+          tileArt(theme),
+          el("span", { class: "tile-name", text: theme.name }),
+        );
+        b.addEventListener("click", () => {
+          if (busy || currentTheme() === theme.id) return;
+          const swap = (): void => {
+            applyTheme(theme.id);
+            status.textContent = "";
+            paint();
+          };
+          if ("startViewTransition" in document) document.startViewTransition(swap);
+          else swap();
+        });
+        return b;
+      }),
+    );
+    if (selected === undefined) {
       paneSlot.replaceChildren();
       return;
     }
+    const draft = drafts.get(selected.id) ?? {
+      theme: structuredClone(selected),
+      previous: exportTheme(selected),
+    };
+    drafts.set(selected.id, draft);
     paneSlot.replaceChildren(
-      pane(t, {
-        changed: () => {
-          const old = tiles.get(t.id);
-          if (old !== undefined) {
-            old.title = t.name;
-            old.replaceChildren(tileArt(t), el("span", { class: "tile-name", text: t.name }));
-          }
-        },
-        customize: () => add(copyTheme(t, `My ${t.name}`)),
-        remove: () => {
-          saveCustom(customThemes().filter((c) => c.id !== t.id));
-          renderLists();
-          choose(allThemes()[0]?.id ?? "mono");
-        },
+      pane(draft.theme, draft.previous, {
+        save: () =>
+          write(async () => {
+            const updated = await updateTheme(draft.theme, draft.previous);
+            drafts.delete(selected.id);
+            return updated;
+          }, "Theme saved"),
+        ...(themes.length < 2
+          ? {}
+          : {
+              remove: () =>
+                write(async () => {
+                  const updated = await deleteTheme(selected, draft.previous);
+                  drafts.delete(selected.id);
+                  return updated;
+                }, "Theme deleted"),
+            }),
       }),
     );
   }
 
-  const add = (t: Theme): void => {
-    saveCustom([...customThemes(), t]);
-    renderLists();
-    choose(t.id);
-  };
-
   const newBtn = el("button", { class: "chip", type: "button", title: "Duplicate current theme" });
   newBtn.append(icon("plus"), "New");
   newBtn.addEventListener("click", () => {
-    const base = allThemes().find((t) => t.id === currentTheme());
-    if (base !== undefined) add(copyTheme(base, base.custom ? `${base.name} copy` : `My ${base.name}`));
+    const base = installedThemes().find((t) => t.id === currentTheme()) ?? installedThemes()[0];
+    if (base === undefined) return;
+    const copy = copyTheme(base, `${base.name.slice(0, 35)} copy`);
+    void write(() => createTheme(copy), "Theme created", copy.id).catch((error) => {
+      status.className = "form-status error";
+      status.textContent = error instanceof Error ? error.message : String(error);
+    });
   });
 
   const toggleImport = el("button", { class: "chip", type: "button", "aria-expanded": "false" });
@@ -651,30 +659,55 @@ export function themeSection(): HTMLElement {
     spellcheck: "false",
   });
   const addImported = el("button", { class: "primary", type: "button", text: "Add" });
-  addImported.addEventListener("click", () => {
-    const t = importTheme(paste.value);
-    if (t === null) {
+  addImported.addEventListener("click", async () => {
+    if (busy) return;
+    const theme = importTheme(paste.value);
+    try {
+      if (theme === null) throw new Error("Invalid theme JSON");
+      await write(() => createTheme(theme), "Theme imported", theme.id);
+      paste.value = "";
+      importStatus.textContent = "";
+      showImport(false);
+    } catch (error) {
       importStatus.className = "form-status error";
-      importStatus.textContent = "Invalid theme JSON";
-      return;
+      importStatus.textContent = error instanceof Error ? error.message : String(error);
     }
-    paste.value = "";
-    importStatus.textContent = "";
-    showImport(false);
-    add(t);
   });
   importBox.append(paste, el("div", { class: "form-actions" }, importStatus, addImported));
 
-  renderLists();
-  paint();
-  // Bring the current theme into view once, when the tab opens. Clicking a
-  // tile never scrolls the list.
-  requestAnimationFrame(() => {
-    const on = tiles.get(currentTheme());
-    const row = on?.parentElement;
-    if (on !== undefined && row != null && row.scrollWidth > row.clientWidth)
-      row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+  const retry = el("button", { type: "button", class: "chip", text: "Try again" });
+  retry.hidden = true;
+  const load = async (): Promise<void> => {
+    setBusy(true);
+    retry.hidden = true;
+    status.className = "form-status";
+    status.textContent = "Loading themes…";
+    try {
+      replaceInstalledThemes(await listThemes());
+      if (customThemes().length > 0) {
+        status.textContent = "Moving browser themes to the library…";
+        await migrateThemes();
+      }
+      status.textContent = "";
+    } catch (error) {
+      status.className = "form-status error";
+      status.textContent = error instanceof Error ? error.message : String(error);
+      retry.hidden = false;
+    } finally {
+      setBusy(false);
+      paint();
+      requestAnimationFrame(() => {
+        const on = grid.querySelector<HTMLButtonElement>('[aria-checked="true"]');
+        if (on !== null && grid.scrollWidth > grid.clientWidth)
+          grid.scrollLeft = on.offsetLeft - grid.offsetLeft - (grid.clientWidth - on.offsetWidth) / 2;
+      });
+    }
+  };
+  retry.addEventListener("click", () => {
+    if (!busy) void load();
   });
+  void load();
+
   return el(
     "section",
     { class: "settings-section theme-studio" },
@@ -688,7 +721,9 @@ export function themeSection(): HTMLElement {
         el("div", { class: "library-actions" }, newBtn, toggleImport),
       ),
       importBox,
-      lists,
+      status,
+      retry,
+      grid,
     ),
     paneSlot,
   );

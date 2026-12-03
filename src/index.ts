@@ -5,18 +5,22 @@ import { registerSettings } from "./settings";
 import { startUiServer, type UiConfig, type UiServer } from "./server";
 import { authorizeStreamRequest, registerStreamAuth } from "./stream-auth";
 
+import { ThemeLibrary } from "./theme-library";
+import { registerThemeRoutes } from "./theme-routes";
+
 export default definePlugin<UiConfig>({
   async activate(ctx) {
     registerSettings(ctx);
     registerAgent(ctx);
     registerFiles(ctx);
     registerStreamAuth(ctx);
+    // spec-gap: UI theme packs use the plugin data path in addition to config (11.5).
+    const themes = await ThemeLibrary.open(ctx.paths.data, (message, data) => ctx.log.warn(message, data));
+    registerThemeRoutes(ctx, themes);
     const start = (config: UiConfig) =>
       startUiServer({
         ...config,
-        // spec-gap: UI theme packs use the plugin data path in addition to config (11.5).
-        dataDir: ctx.paths.data,
-        warn: (message, data) => ctx.log.warn(message, data),
+        themes,
         authorizeStream: (req) => authorizeStreamRequest(ctx, req),
       });
     let server: UiServer = await start(ctx.config);

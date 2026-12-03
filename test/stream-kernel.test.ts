@@ -4,6 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writ
 import { createServer, type Server } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { exportTheme, type Theme } from "../src/app/themes";
 
 const CORE = process.env.VALET_CORE_DIR ?? join(import.meta.dir, "..", "..", "valet-core");
 const CORE_CLI = join(CORE, "packages/core/src/cli.ts");
@@ -106,7 +107,13 @@ afterAll(async () => {
   if (home !== undefined) rmSync(home, { recursive: true, force: true });
 });
 
-test("a UI login cookie authorizes the stream probe", async () => {
+let login: Promise<string> | undefined;
+function ownerCookie(): Promise<string> {
+  login ??= setupOwner();
+  return login;
+}
+
+async function setupOwner(): Promise<string> {
   const token = readFileSync(join(home, "data", "valet-auth", "setup-token"), "utf8");
   const setup = await post(coreBase, "/plugins/valet-auth/setup", {
     token,
@@ -117,6 +124,11 @@ test("a UI login cookie authorizes the stream probe", async () => {
   const setCookie = setup.headers.get("set-cookie") ?? "";
   const cookie = setCookie.split(";", 1)[0] as string;
   expect(cookie).toMatch(/^valet_session=/);
+  return cookie;
+}
+
+test("a UI login cookie authorizes the stream probe", async () => {
+  const cookie = await ownerCookie();
   expect((await fetch(`${coreBase}/api/core/projects`, { headers: { cookie } })).status).toBe(200);
 
   const probe = await fetch(`${uiBase}/stream/vnc/127.0.0.1/${rfbPort}/probe`, {
@@ -128,4 +140,38 @@ test("a UI login cookie authorizes the stream probe", async () => {
   expect(readFileSync(theme, "utf8")).toBe(
     readFileSync(join(UI_REPO, "themes", "fluid", "theme.css"), "utf8"),
   );
+});
+
+test("the theme API edits shipped folders and publishes the new catalog through the UI", async () => {
+  const path = `${uiBase}/plugins/valet-ui/themes`;
+  const cookie = await ownerCookie();
+  const headers = { cookie, "content-type": "application/json" };
+  const list = await fetch(path, { headers });
+  expect(list.status).toBe(200);
+  const [original] = (await list.json()) as [Theme, ...Theme[]];
+  const theme = { ...original, name: "Edited Mono", css: "body { opacity: .99; }" };
+  const request = (method: string, theme: Theme, previous?: string) =>
+    fetch(path, { method, headers, body: JSON.stringify({ theme, previous }) });
+  const save = { method: "PUT", body: JSON.stringify({ theme, previous: exportTheme(original) }) };
+  expect((await fetch(path, { ...save, headers: { "content-type": "application/json" } })).ok).toBe(false);
+  expect((await request("PUT", theme, exportTheme(original))).status).toBe(200);
+  expect((await request("PUT", { ...theme, name: "Stale" }, exportTheme(original))).status).toBe(409);
+  expect((await request("PUT", theme, exportTheme(original))).status).toBe(200);
+
+  const dir = join(home, "data", "valet-ui", "themes");
+  expect(readFileSync(join(dir, theme.id, "theme.css"), "utf8")).toBe(theme.css);
+  expect(JSON.parse(readFileSync(join(dir, theme.id, "theme.json"), "utf8"))).toMatchObject({
+    name: theme.name,
+    order: 0,
+  });
+  const html = await (await fetch(uiBase)).text();
+  expect(html).toContain(theme.name);
+  expect(html).toContain(theme.css);
+
+  const copy = { ...theme, id: "my-copy" };
+  expect((await request("POST", copy)).status).toBe(200);
+  expect((await request("POST", copy)).status).toBe(200);
+  expect((await request("POST", { ...copy, name: "Conflict" })).status).toBe(409);
+  expect((await request("DELETE", copy, exportTheme(copy))).status).toBe(200);
+  expect(await Bun.file(join(dir, copy.id, "theme.css")).exists()).toBe(false);
 });

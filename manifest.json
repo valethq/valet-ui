@@ -14,6 +14,11 @@
         "resource": "plugin",
         "requireVerifiedLogin": true
       },
+      "themes.write": {
+        "summary": "Edit shared theme files",
+        "default": "owner",
+        "requireVerifiedLogin": true
+      },
       "stream.read": { "summary": "Probe and watch loopback live streams", "default": "owner" },
       "model.read": { "summary": "Read the agent model catalog", "default": "guest" }
     }

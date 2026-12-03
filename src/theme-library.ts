@@ -1,6 +1,6 @@
-import { cp, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm } from "node:fs/promises";
+import { cp, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { type Theme, validateTheme } from "./app/themes";
+import { exportTheme, type Theme, validateTheme } from "./app/themes";
 
 const bundled = join(import.meta.dir, "..", "themes");
 type Warn = (message: string, data: Record<string, unknown>) => void;
@@ -58,10 +58,13 @@ async function readTheme(dir: string, id: string, base?: Theme) {
 
 /** Reads the installed theme packs once per UI server start. */
 export async function loadThemes(dataDir?: string, warn: Warn = () => {}): Promise<Theme[]> {
-  const { theme: base } = await readTheme(bundled, "mono");
   const dir = dataDir === undefined ? bundled : join(dataDir, "themes");
   if (dataDir !== undefined) await seed(dir);
+  return readLibrary(dir, warn);
+}
 
+async function readLibrary(dir: string, warn: Warn): Promise<Theme[]> {
+  const { theme: base } = await readTheme(bundled, "mono");
   const entries = await readdir(dir, { withFileTypes: true });
   const packs: Awaited<ReturnType<typeof readTheme>>[] = [];
   for (const entry of entries) {
@@ -74,4 +77,102 @@ export async function loadThemes(dataDir?: string, warn: Warn = () => {}): Promi
   }
   packs.sort((a, b) => a.order - b.order || a.theme.id.localeCompare(b.theme.id));
   return packs.length === 0 ? [base] : packs.map(({ theme }) => theme);
+}
+
+export class ThemeConflict extends Error {}
+
+export class ThemeLibrary {
+  private pending: Promise<unknown> = Promise.resolve();
+  themes: Theme[];
+
+  private constructor(
+    private dir: string,
+    private warn: Warn,
+    themes: Theme[],
+  ) {
+    this.themes = themes;
+  }
+
+  static async open(dataDir: string, warn: Warn): Promise<ThemeLibrary> {
+    return new ThemeLibrary(join(dataDir, "themes"), warn, await loadThemes(dataDir, warn));
+  }
+
+  private async reload(): Promise<Theme[]> {
+    const themes = await readLibrary(this.dir, this.warn);
+    if (JSON.stringify(themes) !== JSON.stringify(this.themes)) this.themes = themes;
+    return this.themes;
+  }
+
+  private run(fn?: () => Promise<void>): Promise<Theme[]> {
+    const result = this.pending.then(async () => {
+      const themes = await this.reload();
+      if (fn === undefined) return themes;
+      await fn();
+      return this.reload();
+    });
+    this.pending = result.catch(() => {});
+    return result;
+  }
+
+  save(theme: Theme, previous?: string): Promise<Theme[]> {
+    return this.run(async () => {
+      const current = this.themes.find((t) => t.id === theme.id);
+      const path = join(this.dir, theme.id);
+      const entry = await lstat(path).catch((error) => {
+        if (!hasCode(error, "ENOENT")) throw error;
+        return undefined;
+      });
+      if (entry && (!entry.isDirectory() || current === undefined))
+        throw new ThemeConflict("A folder with this theme ID already exists");
+      if (entry && current !== undefined && exportTheme(current) === exportTheme(theme)) return;
+      if (previous === undefined ? entry !== undefined : !current || exportTheme(current) !== previous)
+        throw new ThemeConflict("This theme changed. Reopen Themes and try again.");
+
+      const order = entry ? (await readTheme(this.dir, theme.id, current)).order : Infinity;
+      const { css, id: _id, custom: _custom, ...meta } = theme;
+      const staging = await mkdtemp(join(this.dir, ".edit-"));
+      try {
+        const cssPath = join(staging, "theme.css");
+        const metaPath = join(staging, "theme.json");
+        await writeFile(cssPath, css ?? "");
+        const metadata = { ...meta, ...(Number.isFinite(order) ? { order } : {}) };
+        await writeFile(metaPath, `${JSON.stringify(metadata, null, 2)}\n`);
+
+        if (!entry) {
+          await rename(staging, path);
+          return;
+        }
+        const targetCss = join(path, "theme.css");
+        await cp(targetCss, join(staging, "previous.css"));
+        await rename(cssPath, targetCss);
+        try {
+          await rename(metaPath, join(path, "theme.json"));
+        } catch (error) {
+          await rename(join(staging, "previous.css"), targetCss);
+          throw error;
+        }
+      } finally {
+        await rm(staging, { recursive: true, force: true });
+      }
+    });
+  }
+
+  remove(id: string, previous: string): Promise<Theme[]> {
+    return this.run(async () => {
+      const current = this.themes.find((t) => t.id === id);
+      if (current === undefined || exportTheme(current) !== previous)
+        throw new ThemeConflict("This theme changed. Reopen Themes and try again.");
+      if (this.themes.length < 2) throw new ThemeConflict("Keep at least one theme in the library");
+      const staging = await mkdtemp(join(this.dir, ".delete-"));
+      try {
+        await rename(join(this.dir, id), join(staging, "theme"));
+      } finally {
+        await rm(staging, { recursive: true, force: true });
+      }
+    });
+  }
+
+  refresh(): Promise<Theme[]> {
+    return this.run();
+  }
 }

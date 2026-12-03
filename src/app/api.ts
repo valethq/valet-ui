@@ -1,5 +1,6 @@
 import type { ProjectFile } from "../file-types";
 import { SESSION_COMPRESSION_OFF } from "../session-transfer";
+import type { Theme } from "./themes";
 import { uiPreferences } from "./preferences";
 import type {
   ChatMessage,
@@ -347,6 +348,15 @@ export const readFile = (sessionId: string, path: string): Promise<ProjectFile> 
 /** Where a project's raw file bytes are served; the session cookie authorises it. */
 export const fileUrl = (sessionId: string, path: string): string =>
   `/plugins/valet-ui/file/raw?${fileQuery(sessionId, path)}`;
+
+const themesPath = "/plugins/valet-ui/themes";
+
+export const listThemes = (): Promise<Theme[]> => get(themesPath);
+export const createTheme = (theme: Theme): Promise<Theme[]> => req("POST", themesPath, { theme });
+export const updateTheme = (theme: Theme, previous: string): Promise<Theme[]> =>
+  req("PUT", themesPath, { theme, previous });
+export const deleteTheme = (theme: Theme, previous: string): Promise<Theme[]> =>
+  req("DELETE", themesPath, { theme, previous });
 
 // ---- settings@2 contributions (src/settings.ts, reached through the core relay) ----
 

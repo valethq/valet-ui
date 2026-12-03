@@ -12,11 +12,11 @@ The composer converts GitHub-style emoji shortcodes such as `:sob:` and `:+1:` t
 
 Valet UI reads installed themes from `~/.valet/data/valet-ui/themes/` (relative to the active Valet home). It copies the shipped themes there when the directory is missing or empty. The shipped themes are also available in this repo's [themes directory](themes/). Updates preserve an existing theme library.
 
-To install a theme, create a folder such as `themes/my-theme/` and put a `theme.css` in it. The lowercase folder name is the theme ID, so keep it when updating a theme. Use lowercase letters, digits and hyphens, starting with a letter or digit. Restart Valet UI and reload the page to pick up changes.
+To install a theme, create a folder such as `themes/my-theme/` and put a `theme.css` in it. The lowercase folder name is the theme ID, so keep it when updating a theme. Use lowercase letters, digits and hyphens, starting with a letter or digit. Open Themes or restart Valet UI to load changes from disk.
 
 Add a `theme.json` alongside the stylesheet to set the display `name`, color `scheme`, `colors`, `fonts`, or a shipped `effect`. See [Mono](themes/mono/theme.json) for the palette keys. With CSS alone, the theme uses Mono's base palette for the app and its Theme Studio preview, and applies your stylesheet when selected. A palette-only theme can use an empty stylesheet. The first installed theme is the fallback. Themes sort by optional numeric `order`, then by folder name, with unordered themes last.
 
-Theme Studio lists file-backed themes under **Installed**. **Customize** makes a browser-local copy. Existing browser themes and selections use the same storage as before. Add `?safe` to the UI URL to disable a theme's extra stylesheet and effect.
+Theme Studio shows one shared library. Select any theme, edit it, then click **Save** to write its stylesheet and metadata back to its folder. **New** duplicates the selected theme and **Import** installs a theme from JSON. On opening the editor, existing browser themes are copied into the library and cleared from browser storage after the save succeeds. Your active theme selection stays in this browser. Writing themes requires a verified owner login by default. Add `?safe` to the UI URL to disable a theme's extra stylesheet and effect.
 
 ## Chat preferences
 

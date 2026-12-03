@@ -137,6 +137,7 @@ export const THEME_KEY = "valet-ui.theme";
 export const CUSTOM_KEY = "valet-ui.custom-themes";
 export const CUSTOM_CSS_KEY = "valet-ui.custom-css";
 export const CUSTOM_STYLE_ID = "custom-themes";
+export const INSTALLED_STYLE_ID = "installed-theme-palettes";
 export const THEME_STYLE_ID = "theme-css";
 export const CSS_MAX = 64_000;
 
@@ -270,10 +271,11 @@ export function customThemes(): Theme[] {
     seen.add(t.id);
     return [{ ...t, custom: true }];
   });
-  const installedIds = new Set(installedThemes().map((t) => t.id));
-  const taken = new Set([...seen, ...installedIds]);
+  const installed = new Map(installedThemes().map((t) => [t.id, t]));
+  const taken = new Set([...seen, ...installed.keys()]);
   for (const t of restored) {
-    if (!installedIds.has(t.id)) continue;
+    const existing = installed.get(t.id);
+    if (!existing || exportTheme(existing) === exportTheme(t)) continue;
     t.id = unusedId(t.name, taken);
     taken.add(t.id);
   }
@@ -295,6 +297,15 @@ export function saveCustom(list: Theme[]): void {
   } catch {
     // private mode; the themes last until reload
   }
+  paintThemeCss();
+}
+
+export function replaceInstalledThemes(themes: Theme[]): void {
+  installed = themes;
+  const style = document.getElementById(INSTALLED_STYLE_ID);
+  if (style !== null) style.textContent = `${defaultThemeCss(themes[0])}\n${themeCss(themes)}`;
+  const id = currentTheme();
+  document.documentElement.dataset.theme = id;
   paintThemeCss();
 }
 
@@ -332,7 +343,12 @@ export function freshId(name: string): string {
 
 /** A custom copy of `t`, ready to edit. */
 export function copyTheme(t: Theme, name: string): Theme {
-  const copy: Theme = { id: freshId(name), name, scheme: t.scheme, colors: { ...t.colors }, custom: true };
+  const copy: Theme = {
+    id: freshId(name),
+    name: name.slice(0, 40),
+    scheme: t.scheme,
+    colors: { ...t.colors },
+  };
   if (t.fonts !== undefined) copy.fonts = { ...t.fonts };
   if (t.css !== undefined) copy.css = t.css;
   if (t.effect !== undefined) copy.effect = t.effect;

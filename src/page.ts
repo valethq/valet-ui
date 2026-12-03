@@ -3,6 +3,7 @@ import { logoPairCss } from "./app/logo-pair";
 import {
   CUSTOM_STYLE_ID,
   defaultThemeCss,
+  INSTALLED_STYLE_ID,
   type Theme,
   THEME_CATALOG_ID,
   THEME_STYLE_ID,
@@ -1352,7 +1353,6 @@ button.primary { display: inline-flex; align-items: center; gap: 7px; }
 .library-actions .chip { padding: 0 11px 0 9px; }
 .theme-import { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; --fx-from: translateY(-6px); --fx-blur: var(--blur-sm); animation: focus-in var(--dur-focus-sm) var(--ease-focus); }
 .theme-import .form-actions { margin-top: 0; }
-.theme-lists { display: flex; flex-direction: column; gap: 18px; }
 .group-label { display: block; margin-bottom: 8px; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; color: var(--faint); }
 .theme-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
 .theme-tile { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--muted); font-size: 12px; text-align: center; }
@@ -1387,9 +1387,6 @@ button.primary { display: inline-flex; align-items: center; gap: 7px; }
 .theme-pane { display: flex; flex-direction: column; gap: 18px; padding: 14px 24px 24px; }
 .theme-pane > * { flex-shrink: 0; }
 .pane-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
-.pane-title { display: flex; flex-direction: column; min-width: 0; }
-.pane-title h3 { margin: 0; font-family: var(--font-head); font-size: 17px; font-weight: 650; letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pane-sub { font-size: 12px; color: var(--faint); }
 input.pane-name { flex: 1; min-width: 0; margin-left: -10px; padding: 6px 10px; border-color: transparent; border-radius: 10px; background: transparent; font-family: var(--font-head); font-size: 17px; font-weight: 650; letter-spacing: -0.02em; }
 input.pane-name:hover { background: var(--tint); }
 input.pane-name:focus { background: var(--raised); border-color: var(--strong); }
@@ -1835,7 +1832,6 @@ button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accen
   .theme-studio { display: block; }
   .theme-library { overflow: visible; padding: 0 18px; border-right: none; }
   .library-head { margin-bottom: 6px; }
-  .theme-lists { gap: 12px; }
   .theme-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 76px; gap: 10px; margin: 0 -18px; padding: 4px 18px 6px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 18px; scrollbar-width: none; }
   .theme-grid::-webkit-scrollbar { display: none; }
   .theme-tile { scroll-snap-align: start; }
@@ -1927,9 +1923,9 @@ export function indexHtml(themes: Theme[], preload: string[] = []): string {
 <title>valet</title>
 ${links}
 <style id="${CUSTOM_STYLE_ID}"></style>
-<style>${defaultThemeCss(themes[0])}
-${themeCss(themes)}
-${CSS}</style>
+<style id="${INSTALLED_STYLE_ID}">${defaultThemeCss(themes[0])}
+${themeCss(themes)}</style>
+<style>${CSS}</style>
 <style id="${THEME_STYLE_ID}"></style>
 <script type="application/json" id="${THEME_CATALOG_ID}">${catalog}</script>
 <script>${bootScript}</script>
