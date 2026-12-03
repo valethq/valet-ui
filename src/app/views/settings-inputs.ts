@@ -528,7 +528,7 @@ function listControl(f: InputDef, value: unknown, env: InputEnv, path: string): 
     node,
     read: () => {
       const out = rows.map((r) => r.ctl.read()).filter((v) => v !== undefined);
-      return value === undefined && !dirty && out.length === 0 ? undefined : out;
+      return value === undefined && (!dirty || rows.length > 0) && out.length === 0 ? undefined : out;
     },
     refresh: () => {
       for (const r of rows) r.ctl.refresh();
@@ -584,7 +584,9 @@ function mapControl(f: InputDef, value: unknown, env: InputEnv, path: string): C
         const v = r.ctl.read();
         if (k !== "" && v !== undefined) out[k] = v;
       }
-      return value === undefined && !dirty && Object.keys(out).length === 0 ? undefined : out;
+      return value === undefined && (!dirty || rows.length > 0) && Object.keys(out).length === 0
+        ? undefined
+        : out;
     },
     refresh: () => {
       for (const r of rows) r.ctl.refresh();
