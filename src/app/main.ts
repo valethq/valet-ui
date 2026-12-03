@@ -1346,6 +1346,10 @@ async function startApp(projects?: Project[]): Promise<void> {
   const chatRoot = el("div", { class: "chat-root" });
   app.chat = createChat(chatRoot, {
     onSend: async (parts, clientMessageId) => {
+      if (firstAvailableModel(app.providers) === undefined) {
+        toast("Couldn't send message: You don't have any models! Configure a model provider first.");
+        return false;
+      }
       const view = app.view ?? (await createSessionForDraft());
       if (view === null || app.view !== view) return false;
       if (view.loading) {
