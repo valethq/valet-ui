@@ -55,6 +55,7 @@ import { renderAuth } from "./views/auth";
 import { createChat, type ChatHandle } from "./views/chat";
 import { createFileViewer, type FileViewer } from "./views/file-viewer";
 import { refreshTimes, renderSidebar, type SidebarProps } from "./views/sidebar";
+import { renderSplash } from "./views/splash";
 import { CoreSocket } from "./ws";
 
 const root = document.getElementById("root") as HTMLElement;
@@ -109,6 +110,7 @@ const app: App = {
 };
 
 let appEl: HTMLElement | null = null;
+let splash: HTMLElement | null = null;
 let viewer: FileViewer | null = null;
 const NARROW = "(max-width: 900px), (max-height: 500px) and (pointer: coarse)";
 const SIDEBAR_KEY = "valet-ui.sidebar";
@@ -809,10 +811,24 @@ async function openSession(id: string): Promise<void> {
   }
 }
 
+/** With no projects, the add-project splash stands in for the sidebar and chat until one is added. */
+function syncSplash(): void {
+  if (appEl === null) return;
+  if (app.projects.length > 0) {
+    splash = null;
+    if (appEl.parentElement !== root) root.replaceChildren(appEl);
+  } else if (splash === null) {
+    closeNav();
+    splash = renderSplash((id) => refreshProjects(id));
+    root.replaceChildren(splash);
+  }
+}
+
 /** Reloads the project list after an add, edit, relocate or remove, then shows `select` (or a fallback). */
 async function refreshProjects(select: string | null): Promise<void> {
   app.projects = await api.listProjects().catch(() => app.projects);
   app.chat?.setProjects(app.projects);
+  syncSplash();
   const wanted =
     select ??
     (app.projects.some((p) => p.id === app.projectId) ? app.projectId : (app.projects[0]?.id ?? null));
@@ -1468,7 +1484,7 @@ async function startApp(projects?: Project[]): Promise<void> {
     slideColumn(shell, () => shell.classList.toggle("fv-open", open)),
   );
   shell.append(...viewer.nodes);
-  root.replaceChildren(appEl);
+  splash = null;
 
   app.socket.onEvent = onEvent;
   app.socket.onSubscribed = (topic) => {
@@ -1490,6 +1506,7 @@ async function startApp(projects?: Project[]): Promise<void> {
   syncTransport();
 
   app.projects = projects ?? (await api.listProjects());
+  syncSplash();
   app.chat.setConnection(true);
   app.chat.setProjects(app.projects);
   const models = api.listModels().catch(() => []);

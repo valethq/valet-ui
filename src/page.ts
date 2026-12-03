@@ -1598,6 +1598,17 @@ button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accen
 .set-list.runtime .form-actions { margin-top: 14px; }
 .blk-unknown { margin: 0; padding: 10px 12px; overflow-x: auto; font-family: var(--mono); font-size: 12px; background: var(--raised); border: 1px solid var(--border); border-radius: var(--r-md); }
 
+.splash {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.splash > .menu { position: static; width: 320px; max-width: 100%; transform-origin: center; }
+.splash .pp-head { min-height: 26px; padding: 0 4px; }
+
 .auth {
   height: 100vh;
   height: 100dvh;
