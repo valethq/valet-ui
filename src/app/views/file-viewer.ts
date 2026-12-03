@@ -6,6 +6,7 @@ import { baseName, type FileRef, joinPath } from "../file-ref";
 import { highlightLines, langFor } from "../highlight";
 import { type IconName, icon, iconButton } from "../icons";
 import { renderMarkdown } from "../markdown";
+import { bindPaneResize } from "../pane-resize";
 import { docxView } from "./docx-view";
 import { type ImageStage, imageStage } from "./image-stage";
 import { copyImage, copyImageUrl, type FileData, saveBlob, saveUrl } from "./media";
@@ -761,49 +762,22 @@ export function createFileViewer(app: HTMLElement, setOpen: (open: boolean) => v
   return { nodes: [scrim, panel], open, close, setSession };
 }
 
-/** The non-inherited `--fv-w` goes only on the panel and chat column; on the app
- * root it would invalidate the style of the whole conversation on every drag frame. */
 function bindResize(handle: HTMLElement, panel: HTMLElement, app: HTMLElement): void {
+  const main = app.querySelector<HTMLElement>(".main");
   const max = (): number => Math.max(WIDTH_MIN, Math.min(1100, window.innerWidth - 520));
-  let width = 0;
-  const widthTargets = [panel, app.querySelector<HTMLElement>(".main")].filter(
-    (n): n is HTMLElement => n !== null,
-  );
-  const apply = (w: number): void => {
-    const next = Math.round(Math.min(max(), Math.max(WIDTH_MIN, w)));
-    if (next === width) return;
-    width = next;
-    const px = `${width}px`;
-    for (const target of widthTargets) target.style.setProperty("--fv-w", px);
-  };
-  apply(Number(stored(WIDTH_KEY)) || WIDTH_DEFAULT);
-  const save = (): void => store(WIDTH_KEY, String(width));
-  handle.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    handle.setPointerCapture(e.pointerId);
-    app.classList.add("resizing");
-    const move = (ev: PointerEvent): void => apply(window.innerWidth - ev.clientX - 10);
-    const up = (): void => {
-      handle.removeEventListener("pointermove", move);
-      handle.removeEventListener("pointerup", up);
-      handle.removeEventListener("pointercancel", up);
-      app.classList.remove("resizing");
-      save();
-    };
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("pointerup", up);
-    handle.addEventListener("pointercancel", up);
-  });
-  handle.addEventListener("dblclick", () => {
-    apply(WIDTH_DEFAULT);
-    save();
-  });
-  handle.addEventListener("keydown", (e) => {
-    const step = e.key === "ArrowLeft" ? 16 : e.key === "ArrowRight" ? -16 : 0;
-    if (step === 0) return;
-    e.preventDefault();
-    apply(width + step);
-    save();
+  bindPaneResize(handle, app, {
+    initial: Number(stored(WIDTH_KEY)) || WIDTH_DEFAULT,
+    defaultWidth: WIDTH_DEFAULT,
+    direction: -1,
+    clamp: (w) => Math.round(Math.min(max(), Math.max(WIDTH_MIN, w))),
+    apply(width) {
+      const px = `${width}px`;
+      panel.style.setProperty("--fv-w", px);
+      main?.style.setProperty("--fv-w", px);
+      handle.setAttribute("aria-valuemin", String(WIDTH_MIN));
+      handle.setAttribute("aria-valuemax", String(max()));
+      handle.setAttribute("aria-valuenow", String(width));
+    },
+    save: (width) => store(WIDTH_KEY, String(width)),
   });
 }
