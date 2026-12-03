@@ -1345,7 +1345,7 @@ button.primary { display: inline-flex; align-items: center; gap: 7px; }
 .modal.settings-modal { transition: width var(--dur-focus) var(--ease-focus), height var(--dur-focus) var(--ease-focus); }
 .settings-panels:has(> .theme-studio:not([hidden])) { display: flex; padding: 0; overflow: hidden; }
 .theme-studio { display: grid; grid-template-columns: 304px minmax(0, 1fr); flex: 1; min-height: 0; }
-.theme-studio[hidden] { display: none; }
+.theme-studio[hidden], .theme-library > .chip[hidden] { display: none; }
 .theme-library { min-height: 0; overflow-y: auto; padding: 14px 18px 20px 20px; border-right: 1px solid var(--border); }
 .library-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .library-head h3 { margin: 0; }
