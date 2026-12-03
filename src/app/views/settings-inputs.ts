@@ -523,7 +523,10 @@ function listControl(f: InputDef, value: unknown, env: InputEnv, path: string): 
   node.append(list, el("div", { class: "rows-add" }, addBtn));
   return {
     node,
-    read: () => rows.map((r) => r.ctl.read()).filter((v) => v !== undefined),
+    read: () => {
+      const out = rows.map((r) => r.ctl.read()).filter((v) => v !== undefined);
+      return value === undefined && out.length === 0 ? undefined : out;
+    },
     refresh: () => {
       for (const r of rows) r.ctl.refresh();
     },
@@ -574,7 +577,7 @@ function mapControl(f: InputDef, value: unknown, env: InputEnv, path: string): C
         const v = r.ctl.read();
         if (k !== "" && v !== undefined) out[k] = v;
       }
-      return out;
+      return value === undefined && Object.keys(out).length === 0 ? undefined : out;
     },
     refresh: () => {
       for (const r of rows) r.ctl.refresh();
@@ -651,10 +654,15 @@ export function inputControl(
   switch (type) {
     case "bool": {
       const box = el("input", { type: "checkbox", class: f.style === "checkbox" ? "" : "switch", id });
-      box.checked = value === true;
+      const fallback = f.default === true;
+      box.checked = value === undefined ? fallback : value === true;
       if (f.readonly === true) box.disabled = true;
       box.addEventListener("change", () => env.changed());
-      return { node: box, read: () => box.checked, refresh() {} };
+      return {
+        node: box,
+        read: () => (value === undefined && box.checked === fallback ? undefined : box.checked),
+        refresh() {},
+      };
     }
     case "number":
     case "int":
