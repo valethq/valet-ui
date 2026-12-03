@@ -755,6 +755,7 @@ describe("render cost", () => {
           toolPart({}, { id: "p3" }),
           dialogue("p4", "One more step."),
           toolPart({}, { id: "p5" }),
+          toolPart({}, { id: "p5b" }),
           dialogue("p6", "Final answer."),
         ];
         view.messages.push({ message: { ...message, runId, status: "streaming" }, parts });
@@ -765,12 +766,14 @@ describe("render cost", () => {
         expect(working().open).toBe(true);
         expect(phases.map(text)).toEqual([
           "First I’ll check.",
-          expect.stringContaining("Thinking · 1 tool call"),
+          expect.stringContaining("Private thought"),
           "One more step.",
-          expect.stringContaining("1 tool call"),
+          expect.stringContaining("2 tool calls"),
           "Final answer.",
         ]);
         expect(phases.filter((phase) => phase.tag === "details").every((phase) => !phase.open)).toBe(true);
+        expect(phases[1]?.tag).toBe("details");
+        expect(phases[3]?.tag).toBe("details");
 
         view.messages[0] = { message: { ...message, runId, status: "complete" }, parts };
         view.activeRunId = null;

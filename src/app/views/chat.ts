@@ -647,20 +647,23 @@ function renderWork(parts: Part[], ui: PartUi): HTMLElement {
   const flush = (): void => {
     const first = steps[0];
     if (first === undefined) return;
-    const content = el("div", { class: "work-activity-body" });
+    const nodes: HTMLElement[] = [];
     for (const step of steps) {
       const node = renderPart(step, ui);
-      if (node !== null) content.append(node);
+      if (node !== null) nodes.push(node);
     }
-    body.append(
-      workDisclosure(
-        "work-activity",
-        `activity:${first.id}`,
-        el("span", {}, activityLabel(steps)),
-        content,
-        ui.workOpen,
-      ),
-    );
+    if (nodes.length === 1) body.append(nodes[0] as HTMLElement);
+    else if (nodes.length > 1) {
+      body.append(
+        workDisclosure(
+          "work-activity",
+          `activity:${first.id}`,
+          el("span", {}, activityLabel(steps)),
+          el("div", { class: "work-activity-body" }, ...nodes),
+          ui.workOpen,
+        ),
+      );
+    }
     steps = [];
   };
 
