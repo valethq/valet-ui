@@ -22,7 +22,7 @@ function select(id: string, options: [string, string][] = []): HTMLSelectElement
   return el("select", { id }, ...options.map(([value, text]) => el("option", { value, text })));
 }
 
-type Toggle = "compressSession" | "webSockets" | "hideWork" | "enterToSend";
+type Toggle = "compressSession" | "webSockets" | "hideWork" | "enterToSend" | "resizeGuide";
 
 function toggle(name: Toggle, title: string, desc: string): [HTMLElement, () => void] {
   const id = `preference-${name}`;
@@ -69,6 +69,11 @@ export function preferencesSection(
     "Press Enter to send",
     "On desktop, Shift+Enter starts a new line.",
   );
+  const [guide, syncGuide] = toggle(
+    "resizeGuide",
+    "Show resize guide",
+    "Apply the new width on release. Turn this off to resize the sidebar and file viewer as you drag.",
+  );
   const time = select("preference-time", [
     ["12h", "12-hour"],
     ["24h", "24-hour"],
@@ -92,6 +97,7 @@ export function preferencesSection(
     syncSockets();
     syncWork();
     syncEnter();
+    syncGuide();
     const prefs = uiPreferences();
     time.value = prefs.timeFormat;
 
@@ -168,7 +174,13 @@ export function preferencesSection(
     "div",
     { class: "settings-section ui-preferences" },
     el("div", { class: "set-head" }, el("h3", { text: "Chat preferences" })),
-    section("Conversation", work, row("Time format", selectChip(time, "field-select"), time.id), enter),
+    section(
+      "Conversation",
+      work,
+      row("Time format", selectChip(time, "field-select"), time.id),
+      enter,
+      guide,
+    ),
     section(
       "New chats",
       row("Default model", selectChip(model, "field-select"), model.id),

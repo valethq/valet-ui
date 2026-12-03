@@ -4,6 +4,7 @@ export interface UiPreferences {
   compressSession: boolean;
   webSockets: boolean;
   hideWork: boolean;
+  resizeGuide: boolean;
   timeFormat: "12h" | "24h";
   defaultModel: ModelRef | null;
   enterToSend: boolean;
@@ -13,6 +14,7 @@ const defaults: UiPreferences = {
   compressSession: true,
   webSockets: true,
   hideWork: false,
+  resizeGuide: true,
   timeFormat: "12h",
   defaultModel: null,
   enterToSend: true,
@@ -28,6 +30,7 @@ function read(): UiPreferences {
       compressSession: saved?.compressSession !== false,
       webSockets: saved?.webSockets !== false,
       hideWork: saved?.hideWork === true,
+      resizeGuide: saved?.resizeGuide !== false,
       timeFormat: saved?.timeFormat === "24h" ? "24h" : "12h",
       defaultModel:
         typeof model?.provider === "string" && typeof model.model === "string"

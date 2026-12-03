@@ -1,4 +1,5 @@
 import { el } from "./dom";
+import { uiPreferences } from "./preferences";
 
 interface ResizeOptions {
   initial: number;
@@ -10,7 +11,7 @@ interface ResizeOptions {
   save(width: number): void;
 }
 
-/** Move a guide during the drag so text and media only reflow once, on release. */
+/** Paint the guide or update the live width at most once per frame. */
 export function bindPaneResize(handle: HTMLElement, app: HTMLElement, options: ResizeOptions): void {
   let width = options.clamp(options.initial);
   options.apply(width);
@@ -26,15 +27,19 @@ export function bindPaneResize(handle: HTMLElement, app: HTMLElement, options: R
     ev.preventDefault();
     handle.setPointerCapture(ev.pointerId);
     dragging = true;
-    const rect = handle.getBoundingClientRect();
-    const guide = el("div", { class: "pane-resize-guide", "aria-hidden": "true" });
-    guide.style.left = `${rect.left + rect.width / 2}px`;
-    guide.style.top = `${rect.top}px`;
-    guide.style.height = `${rect.height}px`;
-    app.append(guide);
+    let guide: HTMLElement | undefined;
+    if (uiPreferences().resizeGuide) {
+      const rect = handle.getBoundingClientRect();
+      guide = el("div", { class: "pane-resize-guide", "aria-hidden": "true" });
+      guide.style.left = `${rect.left + rect.width / 2}px`;
+      guide.style.top = `${rect.top}px`;
+      guide.style.height = `${rect.height}px`;
+      app.append(guide);
+    }
     app.classList.add("resizing");
 
     let pending = width;
+    let painted = width;
     let frame = 0;
     const widthAt = (x: number): number => options.clamp(width + (x - ev.clientX) * options.direction);
     const move = (next: PointerEvent): void => {
@@ -43,7 +48,10 @@ export function bindPaneResize(handle: HTMLElement, app: HTMLElement, options: R
       if (frame !== 0) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
-        guide.style.transform = `translateX(${(pending - width) * options.direction}px)`;
+        if (pending === painted) return;
+        painted = pending;
+        if (guide === undefined) options.apply(painted);
+        else guide.style.transform = `translateX(${(painted - width) * options.direction}px)`;
       });
     };
     const finish = (end: PointerEvent): void => {
@@ -52,10 +60,11 @@ export function bindPaneResize(handle: HTMLElement, app: HTMLElement, options: R
       handle.removeEventListener("pointerup", finish);
       handle.removeEventListener("lostpointercapture", finish);
       if (frame !== 0) cancelAnimationFrame(frame);
-      guide.remove();
+      guide?.remove();
       app.classList.remove("resizing");
       dragging = false;
       if (end.type === "pointerup") commit(widthAt(end.clientX));
+      else if (guide === undefined && painted !== width) options.apply(width);
     };
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", finish);
