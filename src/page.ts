@@ -482,6 +482,9 @@ button.chip:active:not(:disabled) { transform: none; }
   overflow: hidden;
   flex: none;
   position: relative;
+  content-visibility: auto;
+  /* Estimated content height of the single-line title and metadata, before padding and borders. */
+  contain-intrinsic-block-size: auto 31.2px;
 }
 .session-row:hover { background: var(--tint); color: var(--text); }
 .session-row:active:not(:disabled) { transform: scale(.985); }
