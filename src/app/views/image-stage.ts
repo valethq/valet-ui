@@ -7,6 +7,7 @@ const STEP = 1.5;
 export interface ImageStage {
   readonly node: HTMLElement;
   readonly img: HTMLImageElement;
+  close(): void;
   /** Zoom as a share of the image's real pixels: 1 is actual size. */
   percent(): number;
   zoomed(): boolean;
@@ -24,7 +25,7 @@ export interface ImageStage {
   onError: () => void;
 }
 
-export function imageStage(src: string | Promise<string>, alt: string): ImageStage {
+export function imageStage(src: string, alt: string): ImageStage {
   const img = el("img", { class: "fv-img", alt, draggable: "false", decoding: "async" });
   const node = el("div", { class: "fv-stage", tabindex: "-1" }, img);
   // s is the scale over the fitted size, x/y the pan in px from centre.
@@ -42,6 +43,11 @@ export function imageStage(src: string | Promise<string>, alt: string): ImageSta
     fit: () => center(1),
     toggleActual: () => center(Math.abs(z.s - native()) < 0.01 || native() <= 1.01 ? 1 : native()),
     key,
+    close() {
+      observer.disconnect();
+      img.removeEventListener("error", onError);
+      img.removeAttribute("src");
+    },
     onChange: () => {},
     onSwipe: () => {},
     onError: () => {},
@@ -226,16 +232,13 @@ export function imageStage(src: string | Promise<string>, alt: string): ImageSta
     img.classList.add("loaded");
     stage.onChange();
   });
-  img.addEventListener("error", () => stage.onError());
-  new ResizeObserver(() => {
+  const onError = (): void => stage.onError();
+  img.addEventListener("error", onError);
+  const observer = new ResizeObserver(() => {
     clamp();
     apply(false);
-  }).observe(node);
-  void Promise.resolve(src).then(
-    (url) => {
-      img.src = url;
-    },
-    () => stage.onError(),
-  );
+  });
+  observer.observe(node);
+  img.src = src;
   return stage;
 }

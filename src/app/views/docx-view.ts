@@ -74,7 +74,7 @@ export function docxView(
   name: string,
   close: () => void,
   failed: (message: string) => void,
-): HTMLElement {
+): { node: HTMLElement; dispose(): void } {
   const note = el(
     "div",
     { class: "fv-empty", role: "status" },
@@ -87,14 +87,25 @@ export function docxView(
       el("div", {}, el("b", { text: message }), el("span", { text: "Use Download to open the original." })),
     );
   };
-  void readFileBytes(src, AbortSignal.timeout(30_000))
+  const abort = new AbortController();
+  void readFileBytes(src, AbortSignal.any([abort.signal, AbortSignal.timeout(30_000)]))
     .then(async (blob) => {
+      if (abort.signal.aborted) return;
       if (blob.size > MAX_RAW_FILE_BYTES) {
         fail("This file is too large to preview");
         return;
       }
-      node.replaceChildren(await renderDocx(blob, name, close));
+      const frame = await renderDocx(blob, name, close);
+      if (!abort.signal.aborted) node.replaceChildren(frame);
     })
-    .catch(() => fail("Can't preview this Word document"));
-  return node;
+    .catch(() => {
+      if (!abort.signal.aborted) fail("Can't preview this Word document");
+    });
+  return {
+    node,
+    dispose() {
+      abort.abort();
+      node.replaceChildren();
+    },
+  };
 }

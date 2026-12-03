@@ -277,29 +277,6 @@ export async function readBlob(blobId: string): Promise<Blob> {
   return readFileBytes(blobHref(blobId));
 }
 
-const blobUrls = new Map<string, Promise<string>>();
-
-/** An object URL for a stored blob, fetched once; used for image thumbnails. */
-export function blobUrl(blobId: string): Promise<string> {
-  let url = blobUrls.get(blobId);
-  if (url === undefined) {
-    url = readBlob(blobId).then((blob) => URL.createObjectURL(blob));
-    blobUrls.set(blobId, url);
-    url.catch(() => blobUrls.delete(blobId));
-  }
-  return url;
-}
-
-/** Frees a blob's object URL. The next `blobUrl` for it fetches the blob again. */
-export function releaseBlobUrl(blobId: string): void {
-  const url = blobUrls.get(blobId);
-  blobUrls.delete(blobId);
-  url?.then(
-    (u) => URL.revokeObjectURL(u),
-    () => {},
-  );
-}
-
 export const getRun = (runId: string): Promise<Run> => get(`/api/core/runs/${encodeURIComponent(runId)}`);
 
 // settings are replaced wholesale by PATCH, so merge client-side.

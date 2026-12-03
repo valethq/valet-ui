@@ -1,4 +1,4 @@
-import { blobHref, blobUrl, releaseBlobUrl } from "../api";
+import { blobHref, readBlob, readFileBytes } from "../api";
 import { el } from "../dom";
 import { iconButton } from "../icons";
 import type { PartData } from "../types";
@@ -44,12 +44,8 @@ export function blobImage(d: FileData, cls: string): HTMLImageElement {
   return img;
 }
 
-/** Frees the object URLs of blobs no chat on screen uses; one shown again is fetched again. */
 export function releaseBlobs(ids: Iterable<string>): void {
-  for (const id of ids) {
-    sizes.delete(id);
-    releaseBlobUrl(id);
-  }
+  for (const id of ids) sizes.delete(id);
 }
 
 const viewAttrs = (d: FileData): Record<string, string> => ({
@@ -128,17 +124,19 @@ export function imageFigures(images: FileData[]): HTMLElement {
 export const saveUrl = (href: string, name: string): void => el("a", { href, download: name }).click();
 
 export async function saveBlob(blobId: string, name: string): Promise<void> {
-  saveUrl(await blobUrl(blobId), name);
+  const url = URL.createObjectURL(await readBlob(blobId));
+  saveUrl(url, name);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export async function copyImage(blobId: string): Promise<void> {
-  await copyImageUrl(await blobUrl(blobId));
+  await copyImageUrl(blobHref(blobId));
 }
 
 /** Puts an image on the clipboard; non-PNGs are redrawn as PNG, the one type
  * every browser's clipboard accepts. */
 export async function copyImageUrl(url: string): Promise<void> {
-  const blob = await (await fetch(url, { credentials: "include" })).blob();
+  const blob = await readFileBytes(url);
   const png =
     blob.type === "image/png"
       ? blob
@@ -146,7 +144,13 @@ export async function copyImageUrl(url: string): Promise<void> {
           createImageBitmap(blob).then((bmp) => {
             const c = el("canvas", { width: String(bmp.width), height: String(bmp.height) });
             c.getContext("2d")?.drawImage(bmp, 0, 0);
-            c.toBlob((b) => (b === null ? reject(new Error("encode failed")) : resolve(b)), "image/png");
+            bmp.close();
+            c.toBlob((b) => {
+              c.width = 0;
+              c.height = 0;
+              if (b === null) reject(new Error("encode failed"));
+              else resolve(b);
+            }, "image/png");
           }, reject);
         });
   await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);

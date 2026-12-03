@@ -2,7 +2,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import {
   ApiError,
   authStatus,
-  blobUrl,
   compactSession,
   deleteSession,
   forkSession,
@@ -17,7 +16,6 @@ import {
   sourceOptions,
   moveSession,
   readBlob,
-  releaseBlobUrl,
   sendMessage,
   setSessionModel,
   updateSession,
@@ -162,46 +160,6 @@ describe("attachments", () => {
     }) as unknown as typeof fetch;
     const blob = await readBlob("blb_read");
     expect([...new Uint8Array(await blob.arrayBuffer())]).toEqual([104, 105]);
-  });
-
-  test("blobUrl fetches a stored blob once and returns an object URL", async () => {
-    let calls = 0;
-    g.fetch = ((url: string) => {
-      calls++;
-      expect(url).toBe("/api/core/blobs/blb_9");
-      return Promise.resolve(
-        new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/png" } }),
-      );
-    }) as unknown as typeof fetch;
-    const first = await blobUrl("blb_9");
-    expect(first).toStartWith("blob:");
-    expect(await blobUrl("blb_9")).toBe(first);
-    expect(calls).toBe(1);
-  });
-
-  test("releaseBlobUrl revokes the object URL and the next blobUrl fetches again", async () => {
-    let calls = 0;
-    g.fetch = (() => {
-      calls++;
-      return Promise.resolve(new Response(new Uint8Array([1]), { headers: { "content-type": "image/png" } }));
-    }) as unknown as typeof fetch;
-    const revoked: string[] = [];
-    const realRevoke = URL.revokeObjectURL;
-    URL.revokeObjectURL = (u: string) => {
-      revoked.push(u);
-    };
-    try {
-      const first = await blobUrl("blb_rel");
-      releaseBlobUrl("blb_rel");
-      await Promise.resolve();
-      expect(revoked).toEqual([first]);
-      const second = await blobUrl("blb_rel");
-      expect(second).not.toBe(first);
-      expect(calls).toBe(2);
-      releaseBlobUrl("blb_unknown");
-    } finally {
-      URL.revokeObjectURL = realRevoke;
-    }
   });
 });
 

@@ -67,6 +67,7 @@ interface Tab {
   error?: string;
   missing?: boolean;
   body?: HTMLElement;
+  disposeBody?: () => void;
   mode: "source" | "preview";
   /** An image's natural size, once it has loaded. */
   dims?: string;
@@ -314,14 +315,14 @@ export function createFileViewer(app: HTMLElement, setOpen: (open: boolean) => v
 
   /** The image a tab shows: a chat image (blob) or a project file served raw. */
   function imageSource(tab: Tab): {
-    src: string | Promise<string>;
+    src: string;
     copy(): Promise<void>;
     save(): Promise<void>;
   } {
     const it = isBlob(tab.target) ? tab.target.blob : undefined;
     if (it !== undefined) {
       return {
-        src: api.blobUrl(it.blobId),
+        src: api.blobHref(it.blobId),
         copy: () => copyImage(it.blobId),
         save: () => saveBlob(it.blobId, it.name),
       };
@@ -330,7 +331,7 @@ export function createFileViewer(app: HTMLElement, setOpen: (open: boolean) => v
     if (g !== undefined) {
       const item = imageAt(g);
       return {
-        src: api.blobUrl(item.blobId),
+        src: api.blobHref(item.blobId),
         copy: () => copyImage(item.blobId),
         save: () => saveBlob(item.blobId, item.name),
       };
@@ -375,9 +376,16 @@ export function createFileViewer(app: HTMLElement, setOpen: (open: boolean) => v
     tab.body = undefined;
   }
 
-  function buildBody(tab: Tab): HTMLElement {
+  function releaseBody(tab: Tab): void {
     closeStream(tab);
     closePdf(tab);
+    tab.disposeBody?.();
+    tab.disposeBody = undefined;
+    tab.stage = undefined;
+    tab.body = undefined;
+  }
+
+  function buildBody(tab: Tab): HTMLElement {
     if (isStream(tab.target)) {
       const view = createVncView(tab.target.stream, (state) => {
         tab.streamStatus = state.text;
@@ -395,13 +403,14 @@ export function createFileViewer(app: HTMLElement, setOpen: (open: boolean) => v
           : el("div", {}, el("b", { text: "Can't open this file" }), el("span", { text: tab.error })),
       );
     }
-    tab.stage = undefined;
     if (tab.file.kind === "binary") return binaryView(tab.file);
     if (tab.file.kind === "docx") {
       const { rel } = tab.file;
-      return docxView(rawUrl(tab.target, rel), baseName(rel), close, (message) => {
+      const view = docxView(rawUrl(tab.target, rel), baseName(rel), close, (message) => {
         tab.error = message;
       });
+      tab.disposeBody = view.dispose;
+      return view.node;
     }
     if (tab.file.kind === "pdf") {
       tab.pdf = pdfView(rawUrl(tab.target, tab.file.rel), tab.pdfPage ?? 1, (message) => {
@@ -429,6 +438,7 @@ export function createFileViewer(app: HTMLElement, setOpen: (open: boolean) => v
     if (file.kind === "image") {
       const st = imageStage(imageSource(tab).src, baseName(file.rel));
       tab.stage = st;
+      tab.disposeBody = st.close;
       st.onChange = () => {
         if (tab.dims === undefined && st.img.naturalWidth > 0) {
           tab.dims = `${st.img.naturalWidth} × ${st.img.naturalHeight}`;
@@ -444,6 +454,11 @@ export function createFileViewer(app: HTMLElement, setOpen: (open: boolean) => v
     const kind = file.kind === "audio" ? "audio" : "video";
     const player = el(kind, { class: `fv-${kind}`, src, controls: "", preload: "metadata" });
     player.addEventListener("error", failed);
+    tab.disposeBody = () => {
+      player.removeEventListener("error", failed);
+      player.removeAttribute("src");
+      player.load();
+    };
     return el("div", { class: `fv-media ${file.kind}` }, player);
   }
 
@@ -458,26 +473,22 @@ export function createFileViewer(app: HTMLElement, setOpen: (open: boolean) => v
     for (let n = line; n <= (end ?? line) && n <= rows.length; n++) rows[n - 1]?.classList.add("hl");
     const first = rows[line - 1] as HTMLElement | undefined;
     if (first !== undefined)
-      requestAnimationFrame(() => (body.scrollTop = Math.max(0, first.offsetTop - body.clientHeight / 3)));
+      requestAnimationFrame(() => {
+        if (tab.body === view) body.scrollTop = Math.max(0, first.offsetTop - body.clientHeight / 3);
+      });
   }
 
   function show(tab: Tab, fresh = false): void {
+    if (active !== null && active !== tab) releaseBody(active);
     active = tab;
-    for (const other of tabs) {
-      if (other === tab) continue;
-      closePdf(other);
-      if (other.stream !== undefined) {
-        closeStream(other);
-        other.body = undefined;
-      }
-    }
+    if (fresh) releaseBody(tab);
     stateOf(tab.target.sessionId).active = tab.key;
     for (const t of tabs) {
       t.button.classList.toggle("on", t === tab);
       t.button.setAttribute("aria-selected", String(t === tab));
     }
+    tab.body ??= buildBody(tab);
     renderHead(tab);
-    if (tab.body === undefined || fresh) tab.body = buildBody(tab);
     if (body.firstElementChild !== tab.body) body.replaceChildren(tab.body);
     body.scrollTop = 0;
     markLines(tab);
@@ -488,14 +499,12 @@ export function createFileViewer(app: HTMLElement, setOpen: (open: boolean) => v
   function removeTab(tab: Tab, settle = true): void {
     const at = tabs.indexOf(tab);
     if (at < 0) return;
-    closeStream(tab);
-    closePdf(tab);
+    releaseBody(tab);
     tabs.splice(at, 1);
     tab.button.remove();
     if (!settle || tab.target.sessionId !== session) return;
     const left = here();
     if (left.length === 0) {
-      active = null;
       close();
     } else if (active === tab) show(left.find((t) => tabs.indexOf(t) >= at) ?? (left.at(-1) as Tab));
   }
@@ -545,11 +554,9 @@ export function createFileViewer(app: HTMLElement, setOpen: (open: boolean) => v
 
   function hide(): void {
     if (!isOpen) return;
-    for (const tab of tabs) closePdf(tab);
-    if (active?.stream !== undefined) {
-      closeStream(active);
-      active.body = undefined;
-    }
+    if (active !== null) releaseBody(active);
+    active = null;
+    body.replaceChildren();
     isOpen = false;
     panel.hidden = true;
     setOpen(false);
@@ -568,13 +575,11 @@ export function createFileViewer(app: HTMLElement, setOpen: (open: boolean) => v
     const mine = here();
     const tab = mine.find((t) => t.key === st?.active) ?? mine[0];
     if (st?.open !== true || tab === undefined) {
-      active = null;
       hide();
       return;
     }
     reveal();
-    // Chat blobs are object URLs, freed when their chat is left; rebuild so they are fetched again.
-    show(tab, tab.target.gallery !== undefined || (isBlob(tab.target) && tab.file?.kind !== "docx"));
+    show(tab);
   }
 
   async function open(target: ViewerTarget): Promise<boolean> {
@@ -600,11 +605,9 @@ export function createFileViewer(app: HTMLElement, setOpen: (open: boolean) => v
     const existing = tabs.find((t) => t.key === keyOf(target));
     if (existing !== undefined) {
       existing.target = target;
-      if (target.line !== undefined && existing.mode === "preview") {
-        existing.mode = "source";
-        existing.body = undefined;
-      }
-      show(existing);
+      const jump = target.line !== undefined && existing.mode === "preview";
+      if (jump) existing.mode = "source";
+      show(existing, jump);
       return true;
     }
     const tab = addTab(target);
@@ -613,6 +616,7 @@ export function createFileViewer(app: HTMLElement, setOpen: (open: boolean) => v
       const file = isBlob(target)
         ? await readAttachment(target.blob)
         : await api.readFile(target.sessionId, target.path);
+      if (!tabs.includes(tab)) return true;
       if (!isBlob(target)) {
         const same = tabs.find(
           (t) =>
@@ -623,9 +627,15 @@ export function createFileViewer(app: HTMLElement, setOpen: (open: boolean) => v
             t.file?.path === file.path,
         );
         if (same !== undefined) {
-          removeTab(tab);
-          same.target = { ...target, path: targetPath(same.target) };
-          show(same);
+          const selected = active === tab;
+          const st = stateOf(target.sessionId);
+          if (st.active === tab.key) st.active = same.key;
+          removeTab(tab, false);
+          if (selected) {
+            same.target = { ...target, path: targetPath(same.target) };
+            if (target.line !== undefined) same.mode = "source";
+            show(same);
+          }
           return true;
         }
       }
@@ -635,10 +645,7 @@ export function createFileViewer(app: HTMLElement, setOpen: (open: boolean) => v
       tab.error = e instanceof Error ? e.message : "Couldn't read this file";
       tab.missing = e instanceof api.ApiError && e.status === 404;
     }
-    if (tabs.includes(tab)) {
-      tab.body = undefined;
-      if (active === tab) show(tab);
-    }
+    if (active === tab) show(tab, true);
     return tab.missing !== true;
   }
 
