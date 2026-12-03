@@ -40,6 +40,25 @@ describe("page loader", () => {
     expect(t.calls.at(-1)).toEqual({ which: "tail", etag: '"a"' });
   });
 
+  test("cached history paints before waiting for the transcript subscription", async () => {
+    const t = setup();
+    await t.loader.load("s", "tail");
+    t.reply({ status: 304 });
+    const ready = Promise.withResolvers<void>();
+    const painted = Promise.withResolvers<void>();
+    const loading = t.loader.load(
+      "s",
+      "tail",
+      () => painted.resolve(),
+      () => ready.promise,
+    );
+    await painted.promise;
+    expect(t.calls).toHaveLength(1);
+    ready.resolve();
+    expect((await loading).page).toBe(2);
+    expect(t.calls).toHaveLength(2);
+  });
+
   test("a changed page replaces the cached one", async () => {
     const t = setup();
     await t.loader.load("s", 2);

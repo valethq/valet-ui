@@ -147,6 +147,52 @@ describe("isLive", () => {
   });
 });
 
+test("switching transcripts drops the old cursor and keeps filtered sidebar activity live", () => {
+  const g = globalThis as Record<string, unknown>;
+  const saved = { window: g.window, WebSocket: g.WebSocket };
+  const sock = new CoreSocket("ws://app.test/ws");
+  try {
+    FakeWebSocket.instances = [];
+    g.window = { addEventListener() {}, removeEventListener() {} };
+    g.WebSocket = FakeWebSocket;
+    const activity = "session-activity:p";
+    const first = "session:s1";
+    const second = "session:s2";
+    const events: string[] = [];
+    const gaps: string[] = [];
+    sock.onEvent = (topic) => events.push(topic);
+    sock.onGap = (topic) => gaps.push(topic);
+    sock.setTopics([activity, first]);
+    sock.start();
+    const ws = FakeWebSocket.instances[0] as FakeWebSocket;
+    ws.readyState = FakeWebSocket.OPEN;
+    ws.onopen?.();
+    const receive = (frame: object) => ws.onmessage?.({ data: JSON.stringify(frame) });
+    receive({ type: "result", ok: true, id: first });
+    expect(sock.subscribed(first)).toBe(true);
+    receive({ type: "event", topic: first, seq: 5 });
+    receive({ type: "event", topic: activity, seq: 1 });
+    receive({ type: "event", topic: activity, seq: 3 });
+    expect(gaps).toEqual([]);
+    receive({ type: "gap", topic: activity });
+    expect(gaps).toEqual([activity]);
+    sock.setTopics([activity, second]);
+    expect(ws.sent.slice(-2).map((s) => JSON.parse(s))).toEqual([
+      { type: "unsub", topics: [first] },
+      { type: "sub", topics: [second] },
+    ]);
+    receive({ type: "event", topic: first, seq: 10 });
+    expect(events).toEqual([first, activity, activity]);
+    sock.setTopics([activity, first]);
+    expect(JSON.parse(ws.sent.at(-1) ?? "")).toEqual({ type: "sub", topics: [first] });
+    expect(sock.subscribed(first)).toBe(false);
+  } finally {
+    sock.close();
+    g.window = saved.window;
+    g.WebSocket = saved.WebSocket;
+  }
+});
+
 describe("connect timeout", () => {
   test("a socket stuck CONNECTING is dropped after 5s and the next one goes live", () => {
     const g = globalThis as Record<string, unknown>;

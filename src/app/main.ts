@@ -256,24 +256,6 @@ function syncAttention(id: string): void {
   else attention.delete(id);
 }
 
-function noteInteraction(id: string, part: Part): void {
-  const data = part.data;
-  if (
-    data.type !== "interaction-request" &&
-    data.type !== "interaction-response" &&
-    data.type !== "interaction-expired"
-  )
-    return;
-  let pending = pendingInteractions.get(id);
-  if (pending === undefined) {
-    pending = new Map<string, boolean>();
-    pendingInteractions.set(id, pending);
-  }
-  if (data.type === "interaction-request") pending.set(data.interactionId, data.request.delivery === "async");
-  else pending.delete(data.interactionId);
-  syncAttention(id);
-}
-
 const isInteractionPart = (part: Part): boolean =>
   part.data.type === "interaction-request" ||
   part.data.type === "interaction-response" ||
@@ -509,8 +491,10 @@ function scheduleRender(messageId?: string): void {
 }
 
 function syncTopics(): void {
-  const topics = app.projectId === null ? [] : [`sessions:${app.projectId}`];
-  for (const s of app.sessions) topics.push(`session:${s.id}`);
+  const project = app.projectId;
+  const session = app.view?.session;
+  const topics = project === null ? [] : [`sessions:${project}`, `session-activity:${project}`];
+  if (session !== undefined && session.projectId === project) topics.push(`session:${session.id}`);
   app.socket.setTopics(topics);
 }
 
@@ -559,14 +543,16 @@ function refreshStateSoon(): void {
 async function loadSessions(): Promise<void> {
   const project = app.projectId;
   if (project === null) return;
+  syncTopics();
   const sessions = await api.listSessions(project);
   if (app.projectId !== project) return;
   app.sessions = sortSessions(sessions);
-  syncTopics();
   for (const session of app.sessions.filter((s) => s.status === "running")) {
+    const pending = pendingInteractions.get(session.id);
     api
       .getSessionState(session.id)
       .then((state) => {
+        if (app.projectId !== project || pendingInteractions.get(session.id) !== pending) return;
         setPendingInteractions(session.id, state.pendingInteractions);
         scheduleRender();
       })
@@ -714,6 +700,18 @@ let openSeq = 0;
 // Events for a session being opened arrive before its REST snapshot lands;
 // they buffer here and replay through onEvent once the view exists.
 const opening = new EventBuffer<{ name: string; data: unknown }>();
+let transcriptSnapshot:
+  | { topic: string; loaded: boolean; subscribed: boolean; needsRefresh: boolean; ready(): void }
+  | undefined;
+
+function confirmTranscript(): void {
+  const snapshot = transcriptSnapshot;
+  if (snapshot === undefined || !snapshot.loaded || !snapshot.subscribed) return;
+  transcriptSnapshot = undefined;
+  if (!snapshot.needsRefresh || snapshot.topic !== `session:${app.view?.session.id}`) return;
+  refetchMessagesSoon();
+  refreshStateSoon();
+}
 async function openSession(id: string): Promise<void> {
   const session = app.sessions.find((s) => s.id === id);
   if (session === undefined) return;
@@ -722,6 +720,30 @@ async function openSession(id: string): Promise<void> {
   opening.begin(id);
   // Move to the target chat right away; re-opening the chat already shown keeps its messages.
   if (app.view?.session.id !== id) app.view = newSessionView(session, [], true);
+  syncTopics();
+  const topic = `session:${id}`;
+  const ready = Promise.withResolvers<void>();
+  const snapshot =
+    app.socket.open && !app.socket.subscribed(topic)
+      ? { topic, loaded: false, subscribed: false, needsRefresh: false, ready: () => ready.resolve() }
+      : undefined;
+  transcriptSnapshot = snapshot;
+  // Cached history can paint now. Briefly wait before fetching so the transcript subscription
+  // covers everything after the HTTP snapshot, even on a slow link.
+  const beforeFetch =
+    snapshot === undefined
+      ? undefined
+      : async () => {
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          await Promise.race([
+            ready.promise,
+            new Promise<void>((resolve) => {
+              timer = setTimeout(resolve, 150);
+            }),
+          ]);
+          clearTimeout(timer);
+          snapshot.needsRefresh = !snapshot.subscribed;
+        };
   try {
     localStorage.setItem(sessionKey(session.projectId), id);
   } catch {
@@ -733,17 +755,27 @@ async function openSession(id: string): Promise<void> {
   const shownView = (): SessionView | undefined =>
     app.view?.session.id === id && !app.view.loading ? app.view : undefined;
   const fresh = await pages
-    .load(id, "tail", (cached) => {
-      if (!stillOpening() || app.view?.session.id !== id || !app.view.loading) return;
-      app.view = pagedView(session, cached);
-      scheduleRender();
-    })
+    .load(
+      id,
+      "tail",
+      (cached) => {
+        if (!stillOpening() || app.view?.session.id !== id || !app.view.loading) return;
+        app.view = pagedView(session, cached);
+        scheduleRender();
+      },
+      beforeFetch,
+    )
     .catch(() => undefined);
   if (!stillOpening()) return;
   const shown = shownView();
+  const currentSession = app.sessions.find((s) => s.id === id) ?? session;
   // Paging failed: keep a cached paint, otherwise fall back to the whole-window fetch below.
   let view: SessionView | undefined =
-    fresh === undefined ? (shown?.paging == null ? undefined : shown) : mergeTail(shown, fresh, session);
+    fresh === undefined
+      ? shown?.paging == null
+        ? undefined
+        : shown
+      : mergeTail(shown, fresh, currentSession);
   const tail: Loaded | undefined = fresh;
   if (view === undefined) {
     const whole = await api.listMessages(id).catch(() => []);
@@ -751,9 +783,14 @@ async function openSession(id: string): Promise<void> {
     view = newSessionView(app.sessions.find((s) => s.id === id) ?? session, whole);
   }
   const messages = view.messages;
+  view.session = app.sessions.find((s) => s.id === id) ?? currentSession;
   app.view = view;
   if (tail !== undefined) fillPartial(view, tail, true);
-  for (const ev of opening.end(id)) onEvent(`session:${id}`, ev.name, ev.data);
+  for (const ev of opening.end(id)) onEvent(topic, ev.name, ev.data);
+  if (snapshot !== undefined) {
+    snapshot.loaded = true;
+    confirmTranscript();
+  }
   noteSeen(id, Math.max(session.lastMessageAt ?? 0, ...messages.map((cm) => cm.message.createdAt)));
   scheduleRender();
   refreshStateSoon();
@@ -783,6 +820,7 @@ async function refreshProjects(select: string | null): Promise<void> {
     app.projectId = null;
     app.sessions = [];
     app.view = null;
+    syncTopics();
     scheduleRender();
   } else if (wanted !== app.projectId) await switchProject(wanted);
   else scheduleRender();
@@ -794,6 +832,7 @@ async function switchProject(id: string): Promise<void> {
   draftModel = undefined;
   app.projectId = id;
   app.view = null;
+  syncTopics();
   try {
     localStorage.setItem("valet-ui.project", id);
   } catch {
@@ -810,6 +849,7 @@ function newSession(): void {
   openSeq++;
   draftModel = undefined;
   app.view = null;
+  syncTopics();
   history.replaceState(null, "", location.pathname + location.search);
   scheduleRender();
 }
@@ -956,12 +996,12 @@ async function deleteSession(id: string): Promise<void> {
     app.sessions.filter((s) => s.id !== id),
     id,
   );
-  syncTopics();
   if (app.view?.session.id !== id) {
     scheduleRender();
     return;
   }
   app.view = null;
+  syncTopics();
   const next = pickSession(false);
   if (next !== undefined) await openSession(next.id);
   else scheduleRender();
@@ -972,15 +1012,73 @@ function promptRename(session: Session): void {
   if (title) void renameSession(session.id, title);
 }
 
+function onSessionActivity(name: string, raw: unknown): void {
+  const data = raw as {
+    sessionId: string;
+    messageAt?: number;
+    replied?: boolean;
+    failed?: boolean;
+    id?: string;
+    survivesRun?: boolean;
+  };
+  const id = data.sessionId;
+  switch (name) {
+    case "message.activity": {
+      const session = app.sessions.find((s) => s.id === id);
+      if (session === undefined || data.messageAt === undefined) return;
+      const at = data.messageAt;
+      const lastMessageAt = Math.max(at, session.lastMessageAt ?? 0);
+      const lastResponseAt = data.replied
+        ? Math.max(at, session.lastResponseAt ?? 0)
+        : session.lastResponseAt;
+      if (lastMessageAt === session.lastMessageAt && lastResponseAt === session.lastResponseAt) return;
+      const updated = { ...session, lastMessageAt, lastResponseAt };
+      app.sessions = upsertSession(app.sessions, updated);
+      if (app.view?.session.id === id) app.view.session = updated;
+      break;
+    }
+    case "run.start":
+      inFlight.add(id);
+      setFailed(id, false);
+      break;
+    case "run.end": {
+      inFlight.delete(id);
+      const pending = pendingInteractions.get(id);
+      if (pending !== undefined) {
+        pendingInteractions.set(id, new Map([...pending].filter(([, survives]) => survives)));
+      }
+      syncAttention(id);
+      setFailed(id, data.failed === true);
+      break;
+    }
+    case "interaction.pending":
+    case "interaction.done": {
+      if (data.id === undefined) return;
+      const pending = new Map(pendingInteractions.get(id));
+      if (name === "interaction.pending") pending.set(data.id, data.survivesRun === true);
+      else pending.delete(data.id);
+      pendingInteractions.set(id, pending);
+      syncAttention(id);
+      break;
+    }
+    default:
+      return;
+  }
+  scheduleRender();
+}
+
 function onEvent(topic: string, name: string, data: unknown): void {
   const sep = topic.indexOf(":");
   const id = topic.slice(sep + 1);
 
-  if (topic.startsWith("sessions:")) {
+  if (topic === `session-activity:${app.projectId}`) {
+    onSessionActivity(name, data);
+    return;
+  }
+  if (topic === `sessions:${app.projectId}`) {
     const payload = data as { session: Session };
     if (name === "session.create" || name === "session.update") {
       app.sessions = upsertSession(app.sessions, payload.session);
-      if (name === "session.create") syncTopics();
       if (app.view?.session.id === payload.session.id) app.view.session = payload.session;
     } else if (name === "session.move") {
       const { removedSessionIds = [], sessions = [] } = data as {
@@ -1005,8 +1103,8 @@ function onEvent(topic: string, name: string, data: unknown): void {
         app.sessions.filter((s) => s.id !== payload.session.id),
         payload.session.id,
       );
-      syncTopics();
       if (app.view?.session.id === payload.session.id) app.view = null;
+      syncTopics();
       setFailed(payload.session.id, false);
       pendingInteractions.delete(payload.session.id);
       attention.delete(payload.session.id);
@@ -1015,91 +1113,57 @@ function onEvent(topic: string, name: string, data: unknown): void {
     return;
   }
 
-  if (!topic.startsWith("session:")) return;
-  if (opening.push(id, { name, data })) return;
-  if (app.view?.session.id === id && name !== "message.delta" && name !== "run.status") stateRevision++;
-  if (name === "message.create") {
-    for (const part of (data as { parts?: Part[] }).parts ?? []) noteInteraction(id, part);
-  } else if (name === "part.update") {
-    noteInteraction(id, (data as { part: Part }).part);
-  } else if (name === "run.end") {
-    const pending = pendingInteractions.get(id);
-    for (const [interactionId, survives] of pending ?? []) {
-      if (!survives) pending?.delete(interactionId);
-    }
-    syncAttention(id);
-  }
-  if (name === "run.start") {
-    inFlight.add(id);
-    setFailed(id, false);
-  } else if (name === "run.end") {
-    inFlight.delete(id);
-    const status = (data as { run: Run }).run.status;
-    setFailed(id, status === "error" || status === "cancelled" || status === "interrupted");
-  }
   const view = app.view;
-  if (view !== null && view.session.id === id) {
-    switch (name) {
-      case "message.create": {
-        const p = data as { message: Message; parts: Part[] };
-        applyMessageCreate(view, p.message, p.parts);
-        noteSeen(id, p.message.createdAt);
-        for (const part of p.parts) noteAnswer(view, part);
-        if (p.message.role === "user" || p.parts.some(isInteractionPart)) refreshStateSoon();
-        break;
-      }
-      case "message.delta": {
-        const delta = data as MessageDelta;
-        const { refetch, appendedRunId } = applyDelta(view, delta);
-        if (refetch) refetchMessagesSoon();
-        if (appendedRunId !== null && appendedRunId === view.activeRunId) pulseThemeEffect();
-        scheduleRender(delta.messageId);
-        return;
-      }
-      case "part.update": {
-        const p = data as { messageId: string; part: Part };
-        noteAnswer(view, p.part);
-        if (isInteractionPart(p.part)) refreshStateSoon();
-        if (!applyPartUpdate(view, p.messageId, p.part)) refetchMessagesSoon();
-        break;
-      }
-      case "message.complete":
-        applyMessageComplete(view, (data as { message: Message }).message);
-        refetchMessagesSoon();
-        break;
-      case "run.start":
-        applyRunStart(view, (data as { run: Run }).run);
-        refreshStateSoon();
-        break;
-      case "run.update":
-        applyRunUpdate(view, (data as { run: Run }).run);
-        break;
-      case "run.end":
-        applyRunEnd(view, (data as { run: Run }).run);
-        refetchMessagesSoon();
-        refreshStateSoon();
-        break;
-      case "run.status": {
-        const p = data as RunStatus;
-        applyRunStatus(view, p.runId, p.status);
-        return;
-      }
-      default:
-        return;
+  if (view === null || topic !== `session:${view.session.id}`) return;
+  if (opening.push(id, { name, data })) return;
+  if (name !== "message.delta" && name !== "run.status") stateRevision++;
+  switch (name) {
+    case "message.create": {
+      const p = data as { message: Message; parts: Part[] };
+      applyMessageCreate(view, p.message, p.parts);
+      noteSeen(id, p.message.createdAt);
+      for (const part of p.parts) noteAnswer(view, part);
+      if (p.message.role === "user" || p.parts.some(isInteractionPart)) refreshStateSoon();
+      break;
     }
-  } else if (name === "message.create") {
-    const s = app.sessions.find((x) => x.id === id);
-    if (s !== undefined) {
-      const msg = (data as { message: Message }).message;
-      app.sessions = upsertSession(app.sessions, {
-        ...s,
-        lastMessageAt: msg.createdAt,
-        // the sidebar shows model replies only, so user messages don't move it
-        ...(msg.role === "assistant" ? { lastResponseAt: msg.createdAt } : {}),
-      });
+    case "message.delta": {
+      const delta = data as MessageDelta;
+      const { refetch, appendedRunId } = applyDelta(view, delta);
+      if (refetch) refetchMessagesSoon();
+      if (appendedRunId !== null && appendedRunId === view.activeRunId) pulseThemeEffect();
+      scheduleRender(delta.messageId);
+      return;
     }
-  } else {
-    return;
+    case "part.update": {
+      const p = data as { messageId: string; part: Part };
+      noteAnswer(view, p.part);
+      if (isInteractionPart(p.part)) refreshStateSoon();
+      if (!applyPartUpdate(view, p.messageId, p.part)) refetchMessagesSoon();
+      break;
+    }
+    case "message.complete":
+      applyMessageComplete(view, (data as { message: Message }).message);
+      refetchMessagesSoon();
+      break;
+    case "run.start":
+      applyRunStart(view, (data as { run: Run }).run);
+      refreshStateSoon();
+      break;
+    case "run.update":
+      applyRunUpdate(view, (data as { run: Run }).run);
+      break;
+    case "run.end":
+      applyRunEnd(view, (data as { run: Run }).run);
+      refetchMessagesSoon();
+      refreshStateSoon();
+      break;
+    case "run.status": {
+      const p = data as RunStatus;
+      applyRunStatus(view, p.runId, p.status);
+      return;
+    }
+    default:
+      return;
   }
   scheduleRender();
 }
@@ -1146,10 +1210,11 @@ async function refreshHttp(revision: number): Promise<void> {
         if (session.status !== "running") inFlight.delete(session.id);
         if (session.id === app.view?.session.id) continue;
         if (session.status === "running" || attention.has(session.id)) {
+          const pending = pendingInteractions.get(session.id);
           void api
             .getSessionState(session.id)
             .then((state) => {
-              if (!current() || app.socket.open) return;
+              if (!current() || pendingInteractions.get(session.id) !== pending) return;
               setPendingInteractions(session.id, state.pendingInteractions);
               scheduleRender();
             })
@@ -1406,6 +1471,12 @@ async function startApp(projects?: Project[]): Promise<void> {
   root.replaceChildren(appEl);
 
   app.socket.onEvent = onEvent;
+  app.socket.onSubscribed = (topic) => {
+    if (transcriptSnapshot?.topic !== topic) return;
+    transcriptSnapshot.subscribed = true;
+    transcriptSnapshot.ready();
+    confirmTranscript();
+  };
   app.socket.onGap = onGap;
   app.socket.onDenied = (_topic, message) => toast(`Live updates unavailable: ${message}`);
   app.socket.onState = (open) => {

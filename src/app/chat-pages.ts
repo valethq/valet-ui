@@ -20,9 +20,11 @@ export function createPageLoader(
       sessionId: string,
       which: number | "tail",
       onCached?: (cached: Loaded) => void,
+      beforeFetch?: () => Promise<void>,
     ): Promise<Loaded> {
       const cached = await store.get(`${sessionId}:${which}`);
       if (cached !== undefined) onCached?.(cached);
+      if (beforeFetch !== undefined) await beforeFetch();
       const res = await fetchPage(sessionId, which, cached?.etag);
       if (res.status === 304) {
         if (cached === undefined) throw new Error("304 without a cached copy");

@@ -23,6 +23,7 @@ export function heartbeatStale(lastFrameAt: number, now: number): boolean {
  * `since`, `gap` -> caller refetches over REST, reconnect with backoff. */
 export class CoreSocket {
   onEvent: (topic: string, name: string, data: unknown) => void = () => {};
+  onSubscribed: (topic: string) => void = () => {};
   onGap: (topic: string) => void = () => {};
   onDenied: (topic: string, message: string) => void = () => {};
   onState: (open: boolean) => void = () => {};
@@ -30,6 +31,7 @@ export class CoreSocket {
   onUnauthorized: () => void = () => {};
 
   readonly #url: string;
+  readonly #subscribed = new Set<string>();
   readonly #wanted = new Set<string>();
   readonly #seqs = new Map<string, number>();
   #ws: WebSocket | undefined;
@@ -55,6 +57,10 @@ export class CoreSocket {
     return this.#ws !== undefined && this.#ws.readyState === WebSocket.OPEN;
   }
 
+  subscribed(topic: string): boolean {
+    return this.open && this.#subscribed.has(topic);
+  }
+
   isLive(): boolean {
     return this.open && !heartbeatStale(this.#lastFrame, Date.now());
   }
@@ -77,6 +83,10 @@ export class CoreSocket {
     const added = [...next].filter((t) => !this.#wanted.has(t));
     this.#wanted.clear();
     for (const t of next) this.#wanted.add(t);
+    for (const t of removed) {
+      this.#seqs.delete(t);
+      this.#subscribed.delete(t);
+    }
     if (removed.length > 0) this.#send({ type: "unsub", topics: removed });
     this.#subscribe(added);
   }
@@ -131,6 +141,7 @@ export class CoreSocket {
     ws.onclose = (ev) => {
       this.#clearConnectTimer();
       this.#clearPing();
+      this.#subscribed.clear();
       this.onState(false);
       if (ev.code === 4401) {
         this.#closed = true;
@@ -156,6 +167,7 @@ export class CoreSocket {
    * retry path otherwise. */
   #dropSocket(): void {
     this.#clearConnectTimer();
+    this.#subscribed.clear();
     const ws = this.#ws;
     this.#ws = undefined;
     if (ws === undefined) return;
@@ -211,17 +223,25 @@ export class CoreSocket {
     }
     switch (frame.type) {
       case "event": {
+        if (!this.#wanted.has(frame.topic)) return;
         const skipped = trackSeq(this.#seqs, frame.topic, frame.seq);
         this.onEvent(frame.topic, frame.name, frame.data);
-        if (skipped) this.onGap(frame.topic);
+        // Session activity is filtered by access. Only the server can confirm replay loss for this topic.
+        if (skipped && !frame.topic.startsWith("session-activity:")) this.onGap(frame.topic);
         return;
       }
       case "gap":
+        if (!this.#wanted.has(frame.topic)) return;
         this.#seqs.delete(frame.topic);
         this.onGap(frame.topic);
         return;
       case "result":
-        if (!frame.ok && frame.error?.code === "denied") {
+        if (!this.#wanted.has(frame.id)) return;
+        if (frame.ok) {
+          this.#subscribed.add(frame.id);
+          this.onSubscribed(frame.id);
+        } else if (frame.error?.code === "denied") {
+          this.#subscribed.delete(frame.id);
           this.onDenied(frame.id, frame.error.message);
         }
         return;
