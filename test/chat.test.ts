@@ -197,6 +197,9 @@ class FakeEl {
   get parent(): FakeEl | null {
     return this.#parent;
   }
+  get parentElement(): FakeEl | null {
+    return this.#parent;
+  }
   setAttribute(k: string, v: string): void {
     this.attrs.set(k, v);
   }
@@ -313,6 +316,7 @@ class FakeEl {
       if (sel.startsWith(".") && (node.attrs.get("class") ?? "").split(" ").includes(sel.slice(1)))
         return node;
       if (data !== null && node.attrs.has(data[1] as string)) return node;
+      if (node.tag === sel) return node;
     }
     return null;
   }
@@ -379,6 +383,13 @@ function findTag(node: FakeEl, tag: string): FakeEl | undefined {
     }
   }
   return undefined;
+}
+
+function clickSummary(root: FakeEl, details: FakeEl): void {
+  findByClass(root, "messages")?.dispatch("click", {
+    target: findTag(details, "summary"),
+    preventDefault() {},
+  });
 }
 
 describe("send error line", () => {
@@ -520,9 +531,13 @@ describe("tool output rendering", () => {
       chat.update(viewWith([part]), []);
       const row = findByClass(root, "part-row") as FakeEl;
       const body = findByClass(row, "body") as FakeEl;
-      const pre = body.children.find((c): c is FakeEl => c instanceof FakeEl && c.tag === "pre");
+      expect(findTag(body, "pre")).toBeUndefined();
+      clickSummary(root, row);
+      const pre = findTag(body, "pre");
       expect(pre?.children.join("")).toBe("$ ls\n[... 120 lines omitted ...]\nok");
       expect(part.data.type === "tool-call" && part.data.output).toContain("\x1b[0m");
+      clickSummary(root, row);
+      expect(findTag(body, "pre")).toBeUndefined();
     } finally {
       g.document = savedDocument;
     }
@@ -766,7 +781,7 @@ describe("render cost", () => {
         expect(working().open).toBe(true);
         expect(phases.map(text)).toEqual([
           "First I’ll check.",
-          expect.stringContaining("Private thought"),
+          expect.stringContaining("Thinking · 1 tool call"),
           "One more step.",
           expect.stringContaining("2 tool calls"),
           "Final answer.",
@@ -779,6 +794,9 @@ describe("render cost", () => {
         view.activeRunId = null;
         chat.update(view, []);
         expect(working().open).toBe(false);
+        expect(findByClass(working(), "working-body")).toBeUndefined();
+        clickSummary(root, working());
+        expect(text(working())).toContain("First I’ll check.");
         expect(text(working())).not.toContain("Final answer.");
         expect(text(root)).toContain("Final answer.");
       });
@@ -1817,7 +1835,10 @@ describe("custom parts", () => {
       const raw = findByClass(body, "part-row") as FakeEl;
       expect((raw as unknown as { open: boolean }).open).toBe(false);
       expect(text(findTag(raw, "summary"))).toBe("Raw data");
-      expect(JSON.parse(text(findTag(findByClass(raw, "body") as FakeEl, "pre")))).toEqual(jobData);
+      const rawBody = findByClass(raw, "body") as FakeEl;
+      expect(findTag(rawBody, "pre")).toBeUndefined();
+      clickSummary(root, raw);
+      expect(JSON.parse(text(findTag(rawBody, "pre")))).toEqual(jobData);
     });
   });
 

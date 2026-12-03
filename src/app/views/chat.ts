@@ -250,20 +250,21 @@ function partRow(
   statusLabel: string,
   defaultOpen: boolean,
   ui: PartUi,
-  ...bodyChildren: (Node | string)[]
+  bodyContent: (Node | string)[] | (() => (Node | string)[]),
 ): HTMLElement {
   const details = el("details", { class: "part-row", "data-part-id": part.id });
   details.open = ui.openState.get(part.id) ?? defaultOpen;
   const summary = el("summary", {}, el("span", { text: title }));
   if (statusLabel !== "") summary.append(el("span", { class: `status ${statusClass}`, text: statusLabel }));
-  const body = el("div", { class: "body" }, ...bodyChildren);
+  const deferred = typeof bodyContent === "function";
+  const body = el(
+    "div",
+    { class: "body" },
+    ...(deferred ? (details.open ? bodyContent() : []) : bodyContent),
+  );
+  if (deferred) details.setAttribute("data-lazy-body", "");
   body.addEventListener("scroll", () => {
     ui.bodyStick.set(part.id, body.scrollHeight - body.scrollTop - body.clientHeight < STICK_PX);
-  });
-  summary.addEventListener("click", () => {
-    const opening = !details.open;
-    ui.openState.set(part.id, opening);
-    animateDisclosure(details, opening);
   });
   details.append(summary, body);
   return details;
@@ -336,18 +337,12 @@ function customPart(part: Part, d: CustomData, ui: PartUi): HTMLElement {
   body.push(partOrigin(d.kind, type));
   if (d.data !== undefined) {
     body.push(
-      partRow(
-        { id: `${part.id}/data` },
-        "Raw data",
-        "",
-        "",
-        false,
-        ui,
+      partRow({ id: `${part.id}/data` }, "Raw data", "", "", false, ui, () => [
         el("pre", { text: JSON.stringify(d.data, null, 2) }),
-      ),
+      ]),
     );
   }
-  const row = partRow(part, d.title, "", "", view?.collapsed === false, ui, ...body);
+  const row = partRow(part, d.title, "", "", view?.collapsed === false, ui, body);
   if (view?.level !== undefined) row.setAttribute("class", `part-row ${view.level}`);
   return row;
 }
@@ -452,7 +447,7 @@ function interactionRow(part: Part, d: RequestData, ui: PartUi): HTMLElement {
             : JSON.stringify(outcome.response.values, null, 2),
       }),
     );
-  return partRow(part, d.request.title, cls, label, false, ui, ...body);
+  return partRow(part, d.request.title, cls, label, false, ui, body);
 }
 
 function renderPart(part: Part, ui: PartUi): HTMLElement | null {
@@ -470,7 +465,7 @@ function renderPart(part: Part, ui: PartUi): HTMLElement | null {
         quietStatus(reasoningStatus(part)),
         part.status === "streaming" && longLive(part.createdAt),
         ui,
-        el("pre", { text: d.text }),
+        () => [el("pre", { text: d.text })],
       );
       if (part.status === "streaming") markLive(row.querySelector(".status"), "thinking", part.createdAt);
       return row;
@@ -483,7 +478,7 @@ function renderPart(part: Part, ui: PartUi): HTMLElement | null {
         quietStatus(toolStatus(part)),
         (d.status === "running" || part.status === "streaming") && longLive(part.createdAt),
         ui,
-        ...toolBody(part, d.input, d.output ?? "", ui),
+        () => toolBody(part, d.input, d.output ?? "", ui),
       );
       if (d.status === "running") markLive(row.querySelector(".status"), "running", part.createdAt);
       return row;
@@ -609,7 +604,7 @@ function workDisclosure(
   kind: "working" | "work-activity",
   key: string,
   label: HTMLElement,
-  body: HTMLElement,
+  body: HTMLElement | (() => HTMLElement),
   state: Map<string, boolean>,
   initiallyOpen = false,
 ): HTMLDetailsElement {
@@ -617,9 +612,12 @@ function workDisclosure(
     "details",
     { class: `work-disclosure ${kind}`, "data-work-id": key },
     el("summary", {}, label, icon("chevronRight")),
-    body,
   );
   details.open = state.get(key) ?? initiallyOpen;
+  if (typeof body === "function") {
+    details.setAttribute("data-lazy-body", "");
+    if (details.open) details.append(body());
+  } else details.append(body);
   return details;
 }
 
@@ -628,7 +626,7 @@ function workingDisclosure(
   parts: Part[],
   since: number | null,
   state: Map<string, boolean>,
-  body: HTMLElement,
+  body: HTMLElement | (() => HTMLElement),
 ): HTMLDetailsElement {
   const label = el(
     "span",
@@ -730,7 +728,9 @@ function renderMessage(cm: ChatMessage, ui: PartUi, view: SessionView, anim: str
     const observed = ui.workStart?.id === cm.message.runId ? ui.workStart.since : first;
     const since = working ? Math.min(first, observed) : null;
     currentBubble().append(
-      workingDisclosure(cm.message.runId ?? cm.message.id, parts, since, ui.workOpen, renderWork(parts, ui)),
+      workingDisclosure(cm.message.runId ?? cm.message.id, parts, since, ui.workOpen, () =>
+        renderWork(parts, ui),
+      ),
     );
   }
   for (const part of cm.parts.slice(workCount)) {
@@ -790,7 +790,9 @@ function renderMessage(cm: ChatMessage, ui: PartUi, view: SessionView, anim: str
     const currentRun = view.activeRunId !== null && cm.message.runId === view.activeRunId;
     if (cm.message.role === "user") meta.push(messageTime(cm.message.createdAt));
     else if (assistant && !currentRun) meta.push(messageTime(cm.message.updatedAt));
-    const copyable = cm.message.status === "complete" && copyText(cm) !== "";
+    const copyable =
+      cm.message.status === "complete" &&
+      cm.parts.some(({ data }) => data.type === "text" && /\S/.test(data.text));
     const forkable = cm.message.status === "complete" && (cm.message.role === "user" || assistant);
     if (meta.length > 0 || copyable || forkable) {
       const line = el("div", { class: "meta" });
@@ -1219,12 +1221,22 @@ export function createChat(root: HTMLElement, cb: ChatCallbacks): ChatHandle {
     }
   });
   messages.addEventListener("click", (ev) => {
-    const summary = (ev.target as Element | null)?.closest(".work-disclosure > summary");
-    const work = summary?.parentElement as HTMLDetailsElement | undefined;
-    if (work != null && work.dataset.workId !== undefined) {
-      const opening = !work.open;
-      workOpen.set(work.dataset.workId, opening);
-      animateDisclosure(work, opening);
+    const summary = (ev.target as Element | null)?.closest("summary");
+    const details = summary?.parentElement as HTMLDetailsElement | undefined;
+    const workId = details?.dataset.workId;
+    const partId = details?.dataset.partId;
+    if (details != null && (workId !== undefined || partId !== undefined)) {
+      ev.preventDefault();
+      const opening = !details.open;
+      if (workId !== undefined) workOpen.set(workId, opening);
+      if (partId !== undefined) openState.set(partId, opening);
+      details.open = opening;
+      if (details.hasAttribute("data-lazy-body") && current !== null) {
+        const changed = new Set<string>();
+        invalidateDisclosure(details, changed);
+        renderMessages(current, changed);
+      }
+      animateDisclosure(details, opening);
       return;
     }
     if (fileClick(ev) || streamClick(ev)) return;
@@ -1530,6 +1542,7 @@ export function createChat(root: HTMLElement, cb: ChatCallbacks): ChatHandle {
         const entry = !reachedFirst ? "" : primed ? "enter" : "fade";
         const anim = hit === undefined ? entry : now - born < entranceMs(cm) ? hit.anim : "";
         const fresh = renderMessage(cm, ui, view, anim);
+        for (const node of fresh) node.setAttribute("data-message-id", id);
         let ticking = hideWork && cm.message.role === "assistant" && cm.message.status === "streaming";
         for (const p of cm.parts) {
           if (p.data.type === "tool-call" && p.data.status === "running") {
@@ -1600,8 +1613,18 @@ export function createChat(root: HTMLElement, cb: ChatCallbacks): ChatHandle {
     syncTick(anyRunning || awaitingReply);
   }
 
-  /** Rewrites the elapsed time on running and thinking steps in place; the messages themselves are not re-rendered. */
+  function invalidateDisclosure(details: HTMLDetailsElement, changed: Set<string>): void {
+    const id = details.closest<HTMLElement>("[data-message-id]")?.dataset.messageId;
+    if (id === undefined) return;
+    const hit = cache.get(id);
+    if (hit === undefined) return;
+    hit.sig = "";
+    changed.add(id);
+  }
+
+  /** Update labels in place, rebuilding only messages with a row that opens automatically. */
   function refreshTimers(): void {
+    const changed = new Set<string>();
     for (const n of messages.querySelectorAll<HTMLElement>("[data-live]")) {
       const since = Number(n.dataset.since);
       const word = n.dataset.live ?? "";
@@ -1610,8 +1633,12 @@ export function createChat(root: HTMLElement, cb: ChatCallbacks): ChatHandle {
       // A quiet step emits no updates to re-render it, so the tick opens it
       // once it is old enough; a row the reader toggled is left alone.
       const row = n.closest<HTMLDetailsElement>("details.part-row");
-      if (row !== null && longLive(since) && !openState.has(row.dataset.partId ?? "")) row.open = true;
+      if (row !== null && !row.open && longLive(since) && !openState.has(row.dataset.partId ?? "")) {
+        row.open = true;
+        if (row.hasAttribute("data-lazy-body")) invalidateDisclosure(row, changed);
+      }
     }
+    if (current !== null && changed.size > 0) renderMessages(current, changed);
   }
 
   function syncTick(anyRunning: boolean): void {
