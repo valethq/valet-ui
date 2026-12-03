@@ -489,6 +489,7 @@ function listControl(f: InputDef, value: unknown, env: InputEnv, path: string): 
   const list = el("div", { class: "rows-list" });
   const item = (isRecord(f.item) ? f.item : { type: "string" }) as InputDef;
   const rows: { ctl: Control; node: HTMLElement }[] = [];
+  let dirty = false;
   const add = (v: unknown) => {
     const i = rows.length;
     let ctl: Control | undefined;
@@ -501,6 +502,7 @@ function listControl(f: InputDef, value: unknown, env: InputEnv, path: string): 
       const i = rows.indexOf(entry);
       if (i < 0) return;
       rows.splice(i, 1);
+      dirty = true;
       collapse(row);
       env.changed();
     });
@@ -515,6 +517,7 @@ function listControl(f: InputDef, value: unknown, env: InputEnv, path: string): 
   });
   addBtn.addEventListener("click", () => {
     if (typeof f.max === "number" && rows.length >= f.max) return;
+    dirty = true;
     add(undefined);
     const last = rows.at(-1);
     if (last !== undefined) enter(last.node);
@@ -525,7 +528,7 @@ function listControl(f: InputDef, value: unknown, env: InputEnv, path: string): 
     node,
     read: () => {
       const out = rows.map((r) => r.ctl.read()).filter((v) => v !== undefined);
-      return value === undefined && out.length === 0 ? undefined : out;
+      return value === undefined && !dirty && out.length === 0 ? undefined : out;
     },
     refresh: () => {
       for (const r of rows) r.ctl.refresh();
@@ -539,6 +542,7 @@ function mapControl(f: InputDef, value: unknown, env: InputEnv, path: string): C
   const valueDef = (isRecord(f.value) ? f.value : { type: "string" }) as InputDef;
   const keyDef = (isRecord(f.key) ? f.key : { type: "string" }) as InputDef;
   const rows: { key: HTMLInputElement; ctl: Control; node: HTMLElement }[] = [];
+  let dirty = false;
   const add = (k: string, v: unknown) => {
     const key = textInput({ ...keyDef, placeholder: labelOf(keyDef, "Key") }, k, nextId(), env);
     let ctl: Control | undefined;
@@ -553,6 +557,7 @@ function mapControl(f: InputDef, value: unknown, env: InputEnv, path: string): C
       const i = rows.indexOf(entry);
       if (i < 0) return;
       rows.splice(i, 1);
+      dirty = true;
       collapse(row);
       env.changed();
     });
@@ -562,10 +567,12 @@ function mapControl(f: InputDef, value: unknown, env: InputEnv, path: string): C
   for (const [k, v] of Object.entries(isRecord(value) ? value : {})) add(k, v);
   const addBtn = el("button", { type: "button", class: "chip", text: "Add" });
   addBtn.addEventListener("click", () => {
+    dirty = true;
     add("", undefined);
     const last = rows.at(-1);
     if (last !== undefined) enter(last.node);
     last?.key.focus();
+    env.changed();
   });
   node.append(list, el("div", { class: "rows-add" }, addBtn));
   return {
@@ -577,7 +584,7 @@ function mapControl(f: InputDef, value: unknown, env: InputEnv, path: string): C
         const v = r.ctl.read();
         if (k !== "" && v !== undefined) out[k] = v;
       }
-      return value === undefined && Object.keys(out).length === 0 ? undefined : out;
+      return value === undefined && !dirty && Object.keys(out).length === 0 ? undefined : out;
     },
     refresh: () => {
       for (const r of rows) r.ctl.refresh();
@@ -657,10 +664,14 @@ export function inputControl(
       const fallback = f.default === true;
       box.checked = value === undefined ? fallback : value === true;
       if (f.readonly === true) box.disabled = true;
-      box.addEventListener("change", () => env.changed());
+      let dirty = false;
+      box.addEventListener("change", () => {
+        dirty = true;
+        env.changed();
+      });
       return {
         node: box,
-        read: () => (value === undefined && box.checked === fallback ? undefined : box.checked),
+        read: () => (value === undefined && !dirty && box.checked === fallback ? undefined : box.checked),
         refresh() {},
       };
     }
