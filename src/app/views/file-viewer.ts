@@ -124,19 +124,17 @@ function sourceView(file: ViewerFile): HTMLElement {
       if (tok.kind === "") text.append(tok.text);
       else text.append(el("span", { class: `tk-${tok.kind}`, text: tok.text }));
     }
-    code.append(
-      el(
-        "div",
-        { class: "fv-l", "data-n": String(i + 1) },
-        el("span", { class: "fv-n", text: String(i + 1) }),
-        text,
-      ),
-    );
+    code.append(el("div", { class: "fv-l", "data-n": String(i + 1) }, text));
   });
   return code;
 }
 
-const lineCount = (text: string): number => (text === "" ? 0 : text.replace(/\n$/, "").split("\n").length);
+function lineCount(text: string): number {
+  if (text === "") return 0;
+  let count = 1;
+  for (let i = text.indexOf("\n"); i !== -1 && i < text.length - 1; i = text.indexOf("\n", i + 1)) count++;
+  return count;
+}
 
 function sizeLabel(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;

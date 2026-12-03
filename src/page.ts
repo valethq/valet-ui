@@ -1702,11 +1702,11 @@ button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accen
 .fv-body { position: relative; flex: 1; min-height: 0; overflow: auto; background: var(--code); }
 .fv-code { display: table; min-width: 100%; padding: 22px 0; font-family: var(--mono); font-size: 12px; line-height: 1.7; }
 .fv-l { display: table-row; }
-.fv-n { display: table-cell; width: 1%; padding: 0 16px 0 18px; text-align: right; color: color-mix(in srgb, var(--faint) 60%, transparent); user-select: none; white-space: nowrap; }
+.fv-l::before { content: attr(data-n) / ""; display: table-cell; width: 1%; padding: 0 16px 0 18px; text-align: right; color: color-mix(in srgb, var(--faint) 60%, transparent); user-select: none; white-space: nowrap; }
 .fv-t { display: table-cell; padding-right: 18px; white-space: pre; tab-size: 4; }
 .file-viewer.wrap .fv-t { white-space: pre-wrap; overflow-wrap: anywhere; }
 .fv-l.hl { background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.fv-l.hl .fv-n { color: var(--muted); box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 60%, transparent); }
+.fv-l.hl::before { color: var(--muted); box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 60%, transparent); }
 .tk-c { color: var(--faint); font-style: italic; }
 .tk-s { color: color-mix(in srgb, var(--ok) 65%, var(--text)); }
 .tk-n { color: color-mix(in srgb, var(--warn) 70%, var(--text)); }
@@ -1886,7 +1886,7 @@ button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accen
   .set-bar { bottom: max(12px, env(safe-area-inset-bottom)); }
   .fv-head:has(> .fv-nav:not([hidden])) .fv-meta { display: none; }
   .fv-code { font-size: 11.5px; }
-  .fv-n { padding: 0 10px 0 12px; }
+  .fv-l::before { padding: 0 10px 0 12px; }
 }
 
 /* Reduced motion keeps fades and colour changes, so state changes still read, but nothing travels, scales or blurs. */
